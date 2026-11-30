@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,06:10.9,00:07.7,Click,CMN_iPS_Preferences_Open$wf10,ELEMENT,【環境設定】を押下する,エレメント,-,-,-
+2,OK,06:18.6,00:04.7,Found,EN_iPS_Preferences_View$wf30,IMAGE_COLLECTION,【環境設定画面】が表示されていることを確認,テンプレートマッチング,0.99882999,-,EN_iPS_Preferences_View
+3,OK,06:23.3,00:08.5,Click,CMN_iPS_Preferences_Options$wf10,ELEMENT,【環境設定のオプション】を押下する,エレメント,-,-,-
+4,OK,06:31.8,00:07.0,Click,CMN_iPS_Preferences_Cancel$wf10,ELEMENT,【変更を破棄】を押下する,エレメント,-,-,-
+5,OK,06:38.8,00:03.1,NotFound,EN_iPS_Preferences_Busy$wf30,IMAGE_COLLECTION,【環境設定の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.78280674,-,EN_iPS_Preferences_Busy
+6,OK,06:41.9,00:07.0,Found,EN_iPS_Preferences_CancelResult$wf30,IMAGE_COLLECTION,【変更を破棄の結果】が表示されていることを確認,テンプレートマッチング,0.99050137,-,EN_iPS_Preferences_CancelResult

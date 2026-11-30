@@ -1,0 +1,4 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,47:13.4,00:01.5,Click,CMN_iPS_HomeNavigation_Open$wf10,ELEMENT,【ホーム】を押下する,エレメント,-,-,-
+2,OK,47:14.9,00:01.5,Click,CMN_iPS_HomeNavigation_Unpin$wf10,ELEMENT,【ピン留め解除】を押下する,エレメント,-,-,-
+3,OK,47:16.4,00:03.0,Found,EN_iPS_HomeNavigation_UnpinResult$wf30,IMAGE_COLLECTION,【ピン留め解除の結果】が表示されていることを確認,テンプレートマッチング,0.99216748,-,EN_iPS_HomeNavigation_UnpinResult

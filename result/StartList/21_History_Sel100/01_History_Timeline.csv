@@ -1,0 +1,4 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,59:41.8,00:02.1,Click,CMN_iPS_History_Open$wf10,ELEMENT,【履歴】を押下する,エレメント,-,-,-
+2,OK,59:43.9,00:04.1,Click,CMN_iPS_History_Timeline$wf10,ELEMENT,【変更一覧】を押下する,エレメント,-,-,-
+3,OK,59:48.0,00:02.8,Found,EN_iPS_History_TimelineResult$wf30,IMAGE_COLLECTION,【変更一覧の結果】が表示されていることを確認,テンプレートマッチング,0.99738323,-,EN_iPS_History_TimelineResult

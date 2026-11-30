@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,15:10.9,00:05.5,Click,CMN_iPS_DocumentTabs_Open$wf10,ELEMENT,【ドキュメントタブ】を押下する,エレメント,-,-,-
+2,OK,15:16.4,00:09.2,Found,EN_iPS_DocumentTabs_View$wf30,IMAGE_COLLECTION,【ドキュメントタブ画面】が表示されていることを確認,テンプレートマッチング,0.99559909,-,EN_iPS_DocumentTabs_View
+3,OK,15:25.6,00:09.1,Click,CMN_iPS_DocumentTabs_Open$wf10,ELEMENT,【文書を開く】を押下する,エレメント,-,-,-
+4,OK,15:34.7,00:09.1,NotFound,EN_iPS_DocumentTabs_Busy$wf30,IMAGE_COLLECTION,【ドキュメントタブの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.38763237,-,EN_iPS_DocumentTabs_Busy
+5,OK,15:43.8,00:09.1,Found,EN_iPS_DocumentTabs_OpenResult$wf30,IMAGE_COLLECTION,【文書を開くの結果】が表示されていることを確認,テンプレートマッチング,0.99088389,-,EN_iPS_DocumentTabs_OpenResult

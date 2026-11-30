@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,39:30.8,00:02.7,Click,CMN_iPS_ListView_Open$wf10,ELEMENT,【一覧表示】を押下する,エレメント,-,-,-
+2,OK,39:33.5,00:01.7,Found,EN_iPS_ListView_View$wf30,IMAGE_COLLECTION,【一覧表示画面】が表示されていることを確認,テンプレートマッチング,0.99049326,-,EN_iPS_ListView_View
+3,OK,39:35.2,00:03.0,Click,CMN_iPS_ListView_Grid$wf10,ELEMENT,【グリッド表示】を押下する,エレメント,-,-,-
+4,OK,39:38.2,00:03.6,Found,EN_iPS_ListView_GridResult$wf30,IMAGE_COLLECTION,【グリッド表示の結果】が表示されていることを確認,テンプレートマッチング,0.99220807,-,EN_iPS_ListView_GridResult

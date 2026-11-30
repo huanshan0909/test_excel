@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,32:44.9,00:05.0,Click,CMN_iPS_Selection_Open$wf10,ELEMENT,【行選択】を押下する,エレメント,-,-,-
+2,OK,32:49.9,00:08.0,Found,EN_iPS_Selection_View$wf30,IMAGE_COLLECTION,【行選択画面】が表示されていることを確認,テンプレートマッチング,0.99550369,-,EN_iPS_Selection_View
+3,OK,32:57.9,00:08.0,Click,CMN_iPS_Selection_Options$wf10,ELEMENT,【行選択のオプション】を押下する,エレメント,-,-,-
+4,OK,33:05.9,00:03.1,Click,CMN_iPS_Selection_Invert$wf10,ELEMENT,【選択反転】を押下する,エレメント,-,-,-
+5,OK,33:09.0,00:10.9,NotFound,EN_iPS_Selection_Busy$wf30,IMAGE_COLLECTION,【行選択の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.39221119,-,EN_iPS_Selection_Busy
+6,OK,33:19.9,00:06.0,Found,EN_iPS_Selection_InvertResult$wf30,IMAGE_COLLECTION,【選択反転の結果】が表示されていることを確認,テンプレートマッチング,0.99980904,-,EN_iPS_Selection_InvertResult

@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,51:28.6,00:03.3,Click,CMN_iPS_Workspace_Open$wf10,ELEMENT,【ワークスペース】を押下する,エレメント,-,-,-
+2,OK,51:31.9,00:03.4,Found,EN_iPS_Workspace_View$wf30,IMAGE_COLLECTION,【ワークスペース画面】が表示されていることを確認,テンプレートマッチング,0.99291101,-,EN_iPS_Workspace_View
+3,OK,51:35.3,00:03.3,Click,CMN_iPS_Workspace_Layout$wf10,ELEMENT,【レイアウト保存】を押下する,エレメント,-,-,-
+4,OK,51:38.6,00:02.2,Found,EN_iPS_Workspace_LayoutResult$wf30,IMAGE_COLLECTION,【レイアウト保存の結果】が表示されていることを確認,テンプレートマッチング,0.99497258,-,EN_iPS_Workspace_LayoutResult

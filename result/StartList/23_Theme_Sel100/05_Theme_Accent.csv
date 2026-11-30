@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,09:08.8,00:06.0,Click,CMN_iPS_Theme_Open$wf10,ELEMENT,【外観】を押下する,エレメント,-,-,-
+2,OK,09:14.8,00:03.7,Found,EN_iPS_Theme_View$wf30,IMAGE_COLLECTION,【外観画面】が表示されていることを確認,テンプレートマッチング,0.99262415,-,EN_iPS_Theme_View
+3,OK,09:18.5,00:10.7,Click,CMN_iPS_Theme_Accent$wf10,ELEMENT,【アクセント色】を押下する,エレメント,-,-,-
+4,OK,09:29.2,00:03.6,Found,EN_iPS_Theme_AccentResult$wf30,IMAGE_COLLECTION,【アクセント色の結果】が表示されていることを確認,テンプレートマッチング,0.99206227,-,EN_iPS_Theme_AccentResult

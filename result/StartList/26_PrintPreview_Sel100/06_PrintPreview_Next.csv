@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,20:46.8,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,20:46.8,00:03.4,Click,CMN_iPS_PrintPreview_Open$wf10,ELEMENT,【印刷プレビュー】を押下する,エレメント,-,-,-
+3,OK,20:50.2,00:07.5,Found,EN_iPS_PrintPreview_View$wf30,IMAGE_COLLECTION,【印刷プレビュー画面】が表示されていることを確認,テンプレートマッチング,0.99369655,-,EN_iPS_PrintPreview_View
+4,OK,20:57.7,00:07.5,Click,CMN_iPS_PrintPreview_Next$wf10,ELEMENT,【次のページ】を押下する,エレメント,-,-,-
+5,OK,21:05.2,00:04.2,NotFound,EN_iPS_PrintPreview_Busy$wf30,IMAGE_COLLECTION,【印刷プレビューの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.28254168,-,EN_iPS_PrintPreview_Busy
+6,OK,21:09.4,00:07.5,Found,EN_iPS_PrintPreview_NextResult$wf30,IMAGE_COLLECTION,【次のページの結果】が表示されていることを確認,テンプレートマッチング,0.99173713,-,EN_iPS_PrintPreview_NextResult

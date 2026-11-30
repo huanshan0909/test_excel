@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,12:13.1,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,12:13.1,00:01.9,Click,CMN_iPS_Import_Open$wf10,ELEMENT,【インポート】を押下する,エレメント,-,-,-
+3,OK,12:15.0,00:04.8,Found,EN_iPS_Import_View$wf30,IMAGE_COLLECTION,【インポート画面】が表示されていることを確認,テンプレートマッチング,0.99775107,-,EN_iPS_Import_View
+4,OK,12:19.8,00:05.3,Click,CMN_iPS_Import_Encoding$wf10,ELEMENT,【文字コード】を押下する,エレメント,-,-,-
+5,OK,12:25.1,00:02.4,Found,EN_iPS_Import_EncodingResult$wf30,IMAGE_COLLECTION,【文字コードの結果】が表示されていることを確認,テンプレートマッチング,0.99637280,-,EN_iPS_Import_EncodingResult

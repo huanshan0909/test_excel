@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,09:04.1,00:06.5,Click,CMN_iPS_ProjectList_Open$wf10,ELEMENT,【プロジェクト一覧】を押下する,エレメント,-,-,-
+2,OK,09:10.6,00:04.9,Found,EN_iPS_ProjectList_View$wf30,IMAGE_COLLECTION,【プロジェクト一覧画面】が表示されていることを確認,テンプレートマッチング,0.99946287,-,EN_iPS_ProjectList_View
+3,OK,09:15.5,00:04.9,Click,CMN_iPS_ProjectList_Options$wf10,ELEMENT,【プロジェクト一覧のオプション】を押下する,エレメント,-,-,-
+4,OK,09:20.4,00:06.5,Click,CMN_iPS_ProjectList_Details$wf10,ELEMENT,【プロジェクト詳細】を押下する,エレメント,-,-,-
+5,OK,09:26.9,00:08.1,NotFound,EN_iPS_ProjectList_Busy$wf30,IMAGE_COLLECTION,【プロジェクト一覧の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.79112011,-,EN_iPS_ProjectList_Busy
+6,OK,09:35.0,00:08.1,Found,EN_iPS_ProjectList_DetailsResult$wf30,IMAGE_COLLECTION,【プロジェクト詳細の結果】が表示されていることを確認,テンプレートマッチング,0.99469479,-,EN_iPS_ProjectList_DetailsResult

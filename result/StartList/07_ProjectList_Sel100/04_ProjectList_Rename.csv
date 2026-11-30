@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,07:18.4,00:03.6,Click,CMN_iPS_ProjectList_Open$wf10,ELEMENT,【プロジェクト一覧】を押下する,エレメント,-,-,-
+2,OK,07:22.0,00:03.6,Click,CMN_iPS_ProjectList_Options$wf10,ELEMENT,【プロジェクト一覧のオプション】を押下する,エレメント,-,-,-
+3,OK,07:25.6,00:03.2,Click,CMN_iPS_ProjectList_Rename$wf10,ELEMENT,【名前変更】を押下する,エレメント,-,-,-
+4,OK,07:28.8,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+5,OK,07:31.8,00:03.2,NotFound,EN_iPS_ProjectList_Busy$wf30,IMAGE_COLLECTION,【プロジェクト一覧の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.41141211,-,EN_iPS_ProjectList_Busy
+6,OK,07:35.0,00:03.7,Found,EN_iPS_ProjectList_RenameResult$wf30,IMAGE_COLLECTION,【名前変更の結果】が表示されていることを確認,テンプレートマッチング,0.99431666,-,EN_iPS_ProjectList_RenameResult

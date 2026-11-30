@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,23:57.9,00:03.0,Click,CMN_iPS_Filters_Open$wf10,ELEMENT,【フィルター】を押下する,エレメント,-,-,-
+2,OK,24:00.9,00:10.6,Click,CMN_iPS_Filters_Options$wf10,ELEMENT,【フィルターのオプション】を押下する,エレメント,-,-,-
+3,OK,24:11.5,00:04.9,Click,CMN_iPS_Filters_Tag$wf10,ELEMENT,【タグ】を押下する,エレメント,-,-,-
+4,OK,24:16.4,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+5,OK,24:19.4,00:07.7,NotFound,EN_iPS_Filters_Busy$wf30,IMAGE_COLLECTION,【フィルターの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.73723744,-,EN_iPS_Filters_Busy
+6,OK,24:27.1,00:06.8,Found,EN_iPS_Filters_TagResult$wf30,IMAGE_COLLECTION,【タグの結果】が表示されていることを確認,テンプレートマッチング,0.99784116,-,EN_iPS_Filters_TagResult

@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,30:38.1,00:06.7,Click,CMN_iPS_Recovery_Open$wf10,ELEMENT,【復旧】を押下する,エレメント,-,-,-
+2,OK,30:44.8,00:06.0,Found,EN_iPS_Recovery_View$wf30,IMAGE_COLLECTION,【復旧画面】が表示されていることを確認,テンプレートマッチング,0.99392029,-,EN_iPS_Recovery_View
+3,OK,30:50.8,00:04.8,Click,CMN_iPS_Recovery_Options$wf10,ELEMENT,【復旧のオプション】を押下する,エレメント,-,-,-
+4,OK,30:55.6,00:06.7,Click,CMN_iPS_Recovery_Rescan$wf10,ELEMENT,【再検索】を押下する,エレメント,-,-,-
+5,OK,31:02.3,00:03.4,NotFound,EN_iPS_Recovery_Busy$wf30,IMAGE_COLLECTION,【復旧の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.75284478,-,EN_iPS_Recovery_Busy
+6,OK,31:05.7,00:04.9,Found,EN_iPS_Recovery_RescanResult$wf30,IMAGE_COLLECTION,【再検索の結果】が表示されていることを確認,テンプレートマッチング,0.99014835,-,EN_iPS_Recovery_RescanResult

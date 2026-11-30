@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,44:04.6,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,44:04.6,00:06.3,Click,CMN_iPS_Columns_Open$wf10,ELEMENT,【列レイアウト】を押下する,エレメント,-,-,-
+3,OK,44:10.9,00:07.8,Found,EN_iPS_Columns_View$wf30,IMAGE_COLLECTION,【列レイアウト画面】が表示されていることを確認,テンプレートマッチング,0.99830143,-,EN_iPS_Columns_View
+4,OK,44:18.7,00:07.3,Click,CMN_iPS_Columns_AutoFit$wf10,ELEMENT,【幅の自動調整】を押下する,エレメント,-,-,-
+5,OK,44:26.0,00:07.8,NotFound,EN_iPS_Columns_Busy$wf30,IMAGE_COLLECTION,【列レイアウトの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.74672645,-,EN_iPS_Columns_Busy
+6,OK,44:33.8,00:07.0,Found,EN_iPS_Columns_AutoFitResult$wf30,IMAGE_COLLECTION,【幅の自動調整の結果】が表示されていることを確認,テンプレートマッチング,0.99285743,-,EN_iPS_Columns_AutoFitResult

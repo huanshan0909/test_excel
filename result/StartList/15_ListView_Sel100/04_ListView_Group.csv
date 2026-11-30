@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,39:51.8,00:01.7,Click,CMN_iPS_ListView_Open$wf10,ELEMENT,【一覧表示】を押下する,エレメント,-,-,-
+2,OK,39:53.5,00:03.9,Click,CMN_iPS_ListView_Options$wf10,ELEMENT,【一覧表示のオプション】を押下する,エレメント,-,-,-
+3,OK,39:57.4,00:06.0,Click,CMN_iPS_ListView_Group$wf10,ELEMENT,【グループ化】を押下する,エレメント,-,-,-
+4,OK,40:03.4,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+5,OK,40:06.4,00:03.4,NotFound,EN_iPS_ListView_Busy$wf30,IMAGE_COLLECTION,【一覧表示の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.47516406,-,EN_iPS_ListView_Busy
+6,OK,40:09.8,00:06.0,Found,EN_iPS_ListView_GroupResult$wf30,IMAGE_COLLECTION,【グループ化の結果】が表示されていることを確認,テンプレートマッチング,0.99770033,-,EN_iPS_ListView_GroupResult

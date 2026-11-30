@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,50:37.9,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,50:37.9,00:05.3,Click,CMN_iPS_Workspace_Open$wf10,ELEMENT,【ワークスペース】を押下する,エレメント,-,-,-
+3,OK,50:43.2,00:09.4,Found,EN_iPS_Workspace_View$wf30,IMAGE_COLLECTION,【ワークスペース画面】が表示されていることを確認,テンプレートマッチング,0.99786886,-,EN_iPS_Workspace_View
+4,OK,50:52.6,00:09.3,Click,CMN_iPS_Workspace_Switch$wf10,ELEMENT,【領域切り替え】を押下する,エレメント,-,-,-
+5,OK,51:01.9,00:05.3,Found,EN_iPS_Workspace_SwitchResult$wf30,IMAGE_COLLECTION,【領域切り替えの結果】が表示されていることを確認,テンプレートマッチング,0.99239650,-,EN_iPS_Workspace_SwitchResult

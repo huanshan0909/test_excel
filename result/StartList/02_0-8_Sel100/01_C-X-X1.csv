@@ -1,0 +1,11 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,49:13.6,-,,,,閉じるボタンでアプリを終了する,-,-,-,-
+2,スキップ,49:13.6,00:06.1,ClickIgnore,CMN_iPS_HomeBtn$wf5,ELEMENT,【Homeボタン】があれば押下する,-,-,-,-
+3,OK,49:19.6,00:04.6,Found,EN_iPS_Home$wf30,IMAGE_COLLECTION,【Home画面】が表示されていることを確認,テンプレートマッチング,0.99999994,-,EN_iPS_Home_R
+4,スキップ,49:24.3,-,Found,JP_iPS_Home$wf30,IMAGE_COLLECTION,【Home画面】が表示されていることを確認,-,-,-,-
+5,OK,49:24.3,00:04.9,Click,CMN_iPS_Close$wf30,ELEMENT,【「閉じる」ボタン】を押下する,エレメント,-,-,-
+6,スキップ,49:29.2,00:11.5,ClickIgnore,CMN_iPS_Close$wf10,ELEMENT,【「閉じる」ボタン】を押下する,-,-,-,-
+7,OK,49:40.6,00:05.0,Wait,5,NUMBER,5秒待つ,-,-,-,-
+8,OK,49:45.6,00:06.0,NotFound,EN_iPS_Home$wf5,IMAGE_COLLECTION,【Home画面】が表示されていないことを確認,テンプレートマッチング,0.877146542,-,EN_iPS_Home.preview
+9,スキップ,49:51.7,-,NotFound,JP_iPS_Home$wf5,IMAGE_COLLECTION,【Home画面】が表示されていないことを確認,-,-,-,-
+10,OK,49:51.7,00:06.3,NotFound,CMN_Taskbar_iPS$wf5,IMAGE_COLLECTION,タスクバー上の【iPSのアイコン（タスクバー）】が表示されていないことを確認,テンプレートマッチング,0.918272853,-,CMN_Taskbar_iPS

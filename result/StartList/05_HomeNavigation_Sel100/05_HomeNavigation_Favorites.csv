@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,59:38.4,00:06.9,Click,CMN_iPS_HomeNavigation_Open$wf10,ELEMENT,【ホーム】を押下する,エレメント,-,-,-
+2,OK,59:45.3,00:03.9,Found,EN_iPS_HomeNavigation_View$wf30,IMAGE_COLLECTION,【ホーム画面】が表示されていることを確認,テンプレートマッチング,0.99236989,-,EN_iPS_HomeNavigation_View
+3,OK,59:49.2,00:06.3,Click,CMN_iPS_HomeNavigation_Favorites$wf10,ELEMENT,【お気に入り】を押下する,エレメント,-,-,-
+4,OK,59:55.5,00:05.0,Found,EN_iPS_HomeNavigation_FavoritesResult$wf30,IMAGE_COLLECTION,【お気に入りの結果】が表示されていることを確認,テンプレートマッチング,0.99430450,-,EN_iPS_HomeNavigation_FavoritesResult

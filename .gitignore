@@ -1,0 +1,21 @@
+# Python & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# PyInstaller build outputs (generated locally via build_exe.py)
+build/
+dist/
+
+# IDE & OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Runtime tool backups & generated report exports
+.time_repair_backups/
+*.tmp
+time_repair_report.html

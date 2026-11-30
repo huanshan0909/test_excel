@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,08:23.1,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,08:23.1,00:10.0,Click,CMN_iPS_Theme_Open$wf10,ELEMENT,【外観】を押下する,エレメント,-,-,-
+3,OK,08:33.1,00:04.5,Found,EN_iPS_Theme_View$wf30,IMAGE_COLLECTION,【外観画面】が表示されていることを確認,テンプレートマッチング,0.99363827,-,EN_iPS_Theme_View
+4,OK,08:37.6,00:11.0,Click,CMN_iPS_Theme_System$wf10,ELEMENT,【システム設定】を押下する,エレメント,-,-,-
+5,OK,08:48.6,00:04.5,Found,EN_iPS_Theme_SystemResult$wf30,IMAGE_COLLECTION,【システム設定の結果】が表示されていることを確認,テンプレートマッチング,0.99969966,-,EN_iPS_Theme_SystemResult

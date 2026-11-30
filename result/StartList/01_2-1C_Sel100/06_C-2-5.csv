@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,47:44.9,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,47:44.9,00:05.1,Click,CMN_iPS_HomeNavigation_Open$wf10,ELEMENT,【ホーム】を押下する,エレメント,-,-,-
+3,OK,47:50.0,00:03.8,Found,EN_iPS_HomeNavigation_View$wf30,IMAGE_COLLECTION,【ホーム画面】が表示されていることを確認,テンプレートマッチング,0.99590912,-,EN_iPS_HomeNavigation_View
+4,OK,47:53.8,00:01.6,Click,CMN_iPS_HomeNavigation_Back$wf10,ELEMENT,【前の画面】を押下する,エレメント,-,-,-
+5,OK,47:55.4,00:04.6,NotFound,EN_iPS_HomeNavigation_Busy$wf30,IMAGE_COLLECTION,【ホームの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.60983016,-,EN_iPS_HomeNavigation_Busy
+6,OK,48:00.0,00:03.2,Found,EN_iPS_HomeNavigation_BackResult$wf30,IMAGE_COLLECTION,【前の画面の結果】が表示されていることを確認,テンプレートマッチング,0.99879883,-,EN_iPS_HomeNavigation_BackResult

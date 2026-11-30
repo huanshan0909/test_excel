@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,49:19.4,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,49:19.4,00:09.4,Click,CMN_iPS_Toolbar_Open$wf10,ELEMENT,【ツールバー】を押下する,エレメント,-,-,-
+3,OK,49:28.8,00:10.4,Found,EN_iPS_Toolbar_View$wf30,IMAGE_COLLECTION,【ツールバー画面】が表示されていることを確認,テンプレートマッチング,0.99365292,-,EN_iPS_Toolbar_View
+4,OK,49:39.2,00:03.4,Click,CMN_iPS_Toolbar_Reset$wf10,ELEMENT,【既定構成】を押下する,エレメント,-,-,-
+5,OK,49:42.6,00:07.2,Found,EN_iPS_Toolbar_ResetResult$wf30,IMAGE_COLLECTION,【既定構成の結果】が表示されていることを確認,テンプレートマッチング,0.99272592,-,EN_iPS_Toolbar_ResetResult

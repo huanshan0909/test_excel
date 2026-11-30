@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,22:27.6,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,22:27.6,00:02.3,Click,CMN_iPS_Search_Open$wf10,ELEMENT,【検索】を押下する,エレメント,-,-,-
+3,OK,22:29.9,00:02.4,Found,EN_iPS_Search_View$wf30,IMAGE_COLLECTION,【検索画面】が表示されていることを確認,テンプレートマッチング,0.99833928,-,EN_iPS_Search_View
+4,OK,22:32.3,00:04.5,Click,CMN_iPS_Search_Clear$wf10,ELEMENT,【検索条件クリア】を押下する,エレメント,-,-,-
+5,OK,22:36.8,00:03.9,Found,EN_iPS_Search_ClearResult$wf30,IMAGE_COLLECTION,【検索条件クリアの結果】が表示されていることを確認,テンプレートマッチング,0.99702628,-,EN_iPS_Search_ClearResult

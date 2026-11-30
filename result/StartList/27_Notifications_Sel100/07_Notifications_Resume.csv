@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,25:42.2,00:16.2,Click,CMN_iPS_Notifications_Open$wf10,ELEMENT,【通知】を押下する,エレメント,-,-,-
+2,OK,25:58.4,00:16.4,Click,CMN_iPS_Notifications_Resume$wf10,ELEMENT,【通知を再開】を押下する,エレメント,-,-,-
+3,OK,26:14.8,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+4,OK,26:17.8,00:06.7,Found,EN_iPS_Notifications_ResumeResult$wf30,IMAGE_COLLECTION,【通知を再開の結果】が表示されていることを確認,テンプレートマッチング,0.99554676,-,EN_iPS_Notifications_ResumeResult

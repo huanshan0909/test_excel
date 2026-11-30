@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,10:35.0,00:02.5,Click,CMN_iPS_Templates_Open$wf10,ELEMENT,【テンプレート】を押下する,エレメント,-,-,-
+2,OK,10:37.5,00:03.7,Found,EN_iPS_Templates_View$wf30,IMAGE_COLLECTION,【テンプレート画面】が表示されていることを確認,テンプレートマッチング,0.99251644,-,EN_iPS_Templates_View
+3,OK,10:41.2,00:07.1,Click,CMN_iPS_Templates_Blank$wf10,ELEMENT,【空のテンプレート】を押下する,エレメント,-,-,-
+4,OK,10:48.3,00:06.9,NotFound,EN_iPS_Templates_Busy$wf30,IMAGE_COLLECTION,【テンプレートの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.75682027,-,EN_iPS_Templates_Busy
+5,OK,10:55.2,00:03.7,Found,EN_iPS_Templates_BlankResult$wf30,IMAGE_COLLECTION,【空のテンプレートの結果】が表示されていることを確認,テンプレートマッチング,0.99386055,-,EN_iPS_Templates_BlankResult

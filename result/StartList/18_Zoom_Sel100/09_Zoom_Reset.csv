@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,53:23.4,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,53:23.4,00:03.0,Click,CMN_iPS_Zoom_Open$wf10,ELEMENT,【拡大表示】を押下する,エレメント,-,-,-
+3,OK,53:26.4,00:04.2,Found,EN_iPS_Zoom_View$wf30,IMAGE_COLLECTION,【拡大表示画面】が表示されていることを確認,テンプレートマッチング,0.99173835,-,EN_iPS_Zoom_View
+4,OK,53:30.6,00:05.4,Click,CMN_iPS_Zoom_Reset$wf10,ELEMENT,【倍率リセット】を押下する,エレメント,-,-,-
+5,OK,53:36.0,00:05.4,Found,EN_iPS_Zoom_ResetResult$wf30,IMAGE_COLLECTION,【倍率リセットの結果】が表示されていることを確認,テンプレートマッチング,0.99307943,-,EN_iPS_Zoom_ResetResult

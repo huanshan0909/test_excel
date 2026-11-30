@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,56:52.8,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,56:52.8,00:05.1,Click,CMN_iPS_ProjectList_Open$wf10,ELEMENT,【プロジェクト一覧】を押下する,エレメント,-,-,-
+3,OK,56:57.9,00:04.4,Found,EN_iPS_ProjectList_View$wf30,IMAGE_COLLECTION,【プロジェクト一覧画面】が表示されていることを確認,テンプレートマッチング,0.99652414,-,EN_iPS_ProjectList_View
+4,OK,57:02.3,00:05.7,Click,CMN_iPS_ProjectList_Copy$wf10,ELEMENT,【複製】を押下する,エレメント,-,-,-
+5,OK,57:08.0,00:03.8,Found,EN_iPS_ProjectList_CopyResult$wf30,IMAGE_COLLECTION,【複製の結果】が表示されていることを確認,テンプレートマッチング,0.99285251,-,EN_iPS_ProjectList_CopyResult

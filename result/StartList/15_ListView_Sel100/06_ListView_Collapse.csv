@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,40:54.0,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,40:54.0,00:04.7,Click,CMN_iPS_ListView_Open$wf10,ELEMENT,【一覧表示】を押下する,エレメント,-,-,-
+3,OK,40:58.7,00:05.2,Found,EN_iPS_ListView_View$wf30,IMAGE_COLLECTION,【一覧表示画面】が表示されていることを確認,テンプレートマッチング,0.99768720,-,EN_iPS_ListView_View
+4,OK,41:03.9,00:05.8,Click,CMN_iPS_ListView_Collapse$wf10,ELEMENT,【グループ折りたたみ】を押下する,エレメント,-,-,-
+5,OK,41:09.7,00:03.7,NotFound,EN_iPS_ListView_Busy$wf30,IMAGE_COLLECTION,【一覧表示の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.51427188,-,EN_iPS_ListView_Busy
+6,OK,41:13.4,00:05.9,Found,EN_iPS_ListView_CollapseResult$wf30,IMAGE_COLLECTION,【グループ折りたたみの結果】が表示されていることを確認,テンプレートマッチング,0.99768930,-,EN_iPS_ListView_CollapseResult

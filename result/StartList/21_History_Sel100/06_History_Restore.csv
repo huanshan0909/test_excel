@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,スキップ,01:20.9,-,ClickIgnore,CMN_iPS_NoticeClose$wf5,ELEMENT,通知がある場合は閉じる,-,-,-,-
+2,OK,01:20.9,00:03.6,Click,CMN_iPS_History_Open$wf10,ELEMENT,【履歴】を押下する,エレメント,-,-,-
+3,OK,01:24.5,00:07.1,Found,EN_iPS_History_View$wf30,IMAGE_COLLECTION,【履歴画面】が表示されていることを確認,テンプレートマッチング,0.99391486,-,EN_iPS_History_View
+4,OK,01:31.6,00:03.6,Click,CMN_iPS_History_Restore$wf10,ELEMENT,【版の復元】を押下する,エレメント,-,-,-
+5,OK,01:35.2,00:10.6,NotFound,EN_iPS_History_Busy$wf30,IMAGE_COLLECTION,【履歴の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.44764381,-,EN_iPS_History_Busy
+6,OK,01:45.8,00:07.1,Found,EN_iPS_History_RestoreResult$wf30,IMAGE_COLLECTION,【版の復元の結果】が表示されていることを確認,テンプレートマッチング,0.99678834,-,EN_iPS_History_RestoreResult

@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,17:06.4,00:11.4,Click,CMN_iPS_DocumentTabs_Open$wf10,ELEMENT,【ドキュメントタブ】を押下する,エレメント,-,-,-
+2,OK,17:17.8,00:08.3,Click,CMN_iPS_DocumentTabs_Close$wf10,ELEMENT,【タブを閉じる】を押下する,エレメント,-,-,-
+3,OK,17:26.1,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+4,OK,17:29.1,00:10.4,Found,EN_iPS_DocumentTabs_CloseResult$wf30,IMAGE_COLLECTION,【タブを閉じるの結果】が表示されていることを確認,テンプレートマッチング,0.99417336,-,EN_iPS_DocumentTabs_CloseResult

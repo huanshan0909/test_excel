@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,30:06.9,00:07.6,Click,CMN_iPS_Selection_Open$wf10,ELEMENT,【行選択】を押下する,エレメント,-,-,-
+2,OK,30:14.5,00:04.4,Click,CMN_iPS_Selection_First$wf10,ELEMENT,【先頭行】を押下する,エレメント,-,-,-
+3,OK,30:18.9,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+4,OK,30:21.9,00:12.0,Found,EN_iPS_Selection_FirstResult$wf30,IMAGE_COLLECTION,【先頭行の結果】が表示されていることを確認,テンプレートマッチング,0.99810749,-,EN_iPS_Selection_FirstResult

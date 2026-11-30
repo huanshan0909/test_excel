@@ -1,0 +1,8 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,54:26.9,00:01.8,Click,CMN_iPS_Workspace_Open$wf10,ELEMENT,【ワークスペース】を押下する,エレメント,-,-,-
+2,OK,54:28.7,00:00.9,Found,EN_iPS_Workspace_View$wf30,IMAGE_COLLECTION,【ワークスペース画面】が表示されていることを確認,テンプレートマッチング,0.99082785,-,EN_iPS_Workspace_View
+3,OK,54:29.6,00:02.0,Click,CMN_iPS_Workspace_Options$wf10,ELEMENT,【ワークスペースのオプション】を押下する,エレメント,-,-,-
+4,OK,54:31.6,00:02.9,Click,CMN_iPS_Workspace_Close$wf10,ELEMENT,【領域を閉じる】を押下する,エレメント,-,-,-
+5,OK,54:34.5,01:52.0,Wait,112,NUMBER,112秒待つ,-,-,-,-
+6,OK,56:26.5,00:02.9,NotFound,EN_iPS_Workspace_Busy$wf30,IMAGE_COLLECTION,【ワークスペースの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.41172972,-,EN_iPS_Workspace_Busy
+7,OK,56:29.4,00:01.5,Found,EN_iPS_Workspace_CloseResult$wf30,IMAGE_COLLECTION,【領域を閉じるの結果】が表示されていることを確認,テンプレートマッチング,0.99931331,-,EN_iPS_Workspace_CloseResult

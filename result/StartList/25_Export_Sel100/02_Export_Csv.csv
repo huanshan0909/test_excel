@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,15:49.0,00:04.9,Click,CMN_iPS_Export_Open$wf10,ELEMENT,【エクスポート】を押下する,エレメント,-,-,-
+2,OK,15:53.9,00:04.2,Found,EN_iPS_Export_View$wf30,IMAGE_COLLECTION,【エクスポート画面】が表示されていることを確認,テンプレートマッチング,0.99248402,-,EN_iPS_Export_View
+3,OK,15:58.1,00:03.7,Click,CMN_iPS_Export_Csv$wf10,ELEMENT,【CSV形式】を押下する,エレメント,-,-,-
+4,OK,16:01.8,00:03.8,NotFound,EN_iPS_Export_Busy$wf30,IMAGE_COLLECTION,【エクスポートの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.77444895,-,EN_iPS_Export_Busy
+5,OK,16:05.6,00:06.6,Found,EN_iPS_Export_CsvResult$wf30,IMAGE_COLLECTION,【CSV形式の結果】が表示されていることを確認,テンプレートマッチング,0.99795368,-,EN_iPS_Export_CsvResult

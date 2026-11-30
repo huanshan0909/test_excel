@@ -1,0 +1,10 @@
+* text=auto
+
+# Preserve exact bytes and CRLF endings in test report CSV fixtures
+*.csv -text
+*.tsv -text
+
+# Normalize source scripts and docs
+*.py text eol=lf
+*.spec text eol=lf
+*.md text eol=lf

@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,20:00.9,00:02.2,Click,CMN_iPS_PrintPreview_Open$wf10,ELEMENT,【印刷プレビュー】を押下する,エレメント,-,-,-
+2,OK,20:03.1,00:04.0,Click,CMN_iPS_PrintPreview_Options$wf10,ELEMENT,【印刷プレビューのオプション】を押下する,エレメント,-,-,-
+3,OK,20:07.1,00:01.2,Click,CMN_iPS_PrintPreview_Margins$wf10,ELEMENT,【余白】を押下する,エレメント,-,-,-
+4,OK,20:08.3,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+5,OK,20:11.3,00:04.0,NotFound,EN_iPS_PrintPreview_Busy$wf30,IMAGE_COLLECTION,【印刷プレビューの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.90358717,-,EN_iPS_PrintPreview_Busy
+6,OK,20:15.3,00:02.6,Found,EN_iPS_PrintPreview_MarginsResult$wf30,IMAGE_COLLECTION,【余白の結果】が表示されていることを確認,テンプレートマッチング,0.99145270,-,EN_iPS_PrintPreview_MarginsResult

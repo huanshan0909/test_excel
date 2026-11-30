@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,08:53.8,00:02.6,Click,CMN_iPS_Theme_Open$wf10,ELEMENT,【外観】を押下する,エレメント,-,-,-
+2,OK,08:56.4,00:01.2,Click,CMN_iPS_Theme_Options$wf10,ELEMENT,【外観のオプション】を押下する,エレメント,-,-,-
+3,OK,08:57.6,00:02.8,Click,CMN_iPS_Theme_Contrast$wf10,ELEMENT,【高コントラスト】を押下する,エレメント,-,-,-
+4,OK,09:00.4,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+5,OK,09:03.4,00:02.6,NotFound,EN_iPS_Theme_Busy$wf30,IMAGE_COLLECTION,【外観の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.30373129,-,EN_iPS_Theme_Busy
+6,OK,09:06.0,00:02.8,Found,EN_iPS_Theme_ContrastResult$wf30,IMAGE_COLLECTION,【高コントラストの結果】が表示されていることを確認,テンプレートマッチング,0.99169381,-,EN_iPS_Theme_ContrastResult

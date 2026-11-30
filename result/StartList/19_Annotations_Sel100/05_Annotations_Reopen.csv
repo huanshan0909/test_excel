@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,54:59.4,00:02.1,Click,CMN_iPS_Annotations_Open$wf10,ELEMENT,【注釈】を押下する,エレメント,-,-,-
+2,OK,55:01.5,00:04.2,Found,EN_iPS_Annotations_View$wf30,IMAGE_COLLECTION,【注釈画面】が表示されていることを確認,テンプレートマッチング,0.99865343,-,EN_iPS_Annotations_View
+3,OK,55:05.7,00:04.1,Click,CMN_iPS_Annotations_Reopen$wf10,ELEMENT,【再開】を押下する,エレメント,-,-,-
+4,OK,55:09.8,00:03.7,Found,EN_iPS_Annotations_ReopenResult$wf30,IMAGE_COLLECTION,【再開の結果】が表示されていることを確認,テンプレートマッチング,0.99645031,-,EN_iPS_Annotations_ReopenResult

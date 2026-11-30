@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,27:16.2,00:09.8,Click,CMN_iPS_Sorting_Open$wf10,ELEMENT,【並べ替え】を押下する,エレメント,-,-,-
+2,OK,27:26.0,00:03.2,Found,EN_iPS_Sorting_View$wf30,IMAGE_COLLECTION,【並べ替え画面】が表示されていることを確認,テンプレートマッチング,0.99380339,-,EN_iPS_Sorting_View
+3,OK,27:29.2,00:09.6,Click,CMN_iPS_Sorting_NameDesc$wf10,ELEMENT,【名前の降順】を押下する,エレメント,-,-,-
+4,OK,27:38.8,00:05.4,NotFound,EN_iPS_Sorting_Busy$wf30,IMAGE_COLLECTION,【並べ替えの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.87302495,-,EN_iPS_Sorting_Busy
+5,OK,27:44.2,00:03.3,Found,EN_iPS_Sorting_NameDescResult$wf30,IMAGE_COLLECTION,【名前の降順の結果】が表示されていることを確認,テンプレートマッチング,0.99408121,-,EN_iPS_Sorting_NameDescResult

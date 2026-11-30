@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,42:10.4,00:03.0,Click,CMN_iPS_ListView_Open$wf10,ELEMENT,【一覧表示】を押下する,エレメント,-,-,-
+2,OK,42:13.4,00:02.0,Found,EN_iPS_ListView_View$wf30,IMAGE_COLLECTION,【一覧表示画面】が表示されていることを確認,テンプレートマッチング,0.99042405,-,EN_iPS_ListView_View
+3,OK,42:15.4,00:02.9,Click,CMN_iPS_ListView_FirstPage$wf10,ELEMENT,【先頭ページ】を押下する,エレメント,-,-,-
+4,OK,42:18.3,00:02.4,Found,EN_iPS_ListView_FirstPageResult$wf30,IMAGE_COLLECTION,【先頭ページの結果】が表示されていることを確認,テンプレートマッチング,0.99530855,-,EN_iPS_ListView_FirstPageResult

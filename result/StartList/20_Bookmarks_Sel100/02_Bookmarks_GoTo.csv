@@ -1,0 +1,6 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,56:29.3,00:04.6,Click,CMN_iPS_Bookmarks_Open$wf10,ELEMENT,【ブックマーク】を押下する,エレメント,-,-,-
+2,OK,56:33.9,00:04.1,Found,EN_iPS_Bookmarks_View$wf30,IMAGE_COLLECTION,【ブックマーク画面】が表示されていることを確認,テンプレートマッチング,0.99959395,-,EN_iPS_Bookmarks_View
+3,OK,56:38.0,00:05.6,Click,CMN_iPS_Bookmarks_GoTo$wf10,ELEMENT,【登録位置へ移動】を押下する,エレメント,-,-,-
+4,OK,56:43.6,00:01.8,NotFound,EN_iPS_Bookmarks_Busy$wf30,IMAGE_COLLECTION,【ブックマークの処理中表示】が表示されていないことを確認,テンプレートマッチング,0.45083991,-,EN_iPS_Bookmarks_Busy
+5,OK,56:45.4,00:06.3,Found,EN_iPS_Bookmarks_GoToResult$wf30,IMAGE_COLLECTION,【登録位置へ移動の結果】が表示されていることを確認,テンプレートマッチング,0.99787049,-,EN_iPS_Bookmarks_GoToResult

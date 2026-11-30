@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,02:06.8,00:03.0,Click,CMN_iPS_History_Open$wf10,ELEMENT,【履歴】を押下する,エレメント,-,-,-
+2,OK,02:09.8,00:01.6,Found,EN_iPS_History_View$wf30,IMAGE_COLLECTION,【履歴画面】が表示されていることを確認,テンプレートマッチング,0.99994149,-,EN_iPS_History_View
+3,OK,02:11.4,00:04.0,Click,CMN_iPS_History_Options$wf10,ELEMENT,【履歴のオプション】を押下する,エレメント,-,-,-
+4,OK,02:15.4,00:04.0,Click,CMN_iPS_History_Today$wf10,ELEMENT,【今日の変更】を押下する,エレメント,-,-,-
+5,OK,02:19.4,00:05.0,NotFound,EN_iPS_History_Busy$wf30,IMAGE_COLLECTION,【履歴の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.46970930,-,EN_iPS_History_Busy
+6,OK,02:24.4,00:05.4,Found,EN_iPS_History_TodayResult$wf30,IMAGE_COLLECTION,【今日の変更の結果】が表示されていることを確認,テンプレートマッチング,0.99972613,-,EN_iPS_History_TodayResult

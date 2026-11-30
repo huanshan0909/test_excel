@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,12:49.9,00:06.3,Click,CMN_iPS_Templates_Open$wf10,ELEMENT,【テンプレート】を押下する,エレメント,-,-,-
+2,OK,12:56.2,00:11.4,Click,CMN_iPS_Templates_Duplicate$wf10,ELEMENT,【コピー】を押下する,エレメント,-,-,-
+3,OK,13:07.6,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+4,OK,13:10.6,00:07.3,Found,EN_iPS_Templates_DuplicateResult$wf30,IMAGE_COLLECTION,【コピーの結果】が表示されていることを確認,テンプレートマッチング,0.99331342,-,EN_iPS_Templates_DuplicateResult

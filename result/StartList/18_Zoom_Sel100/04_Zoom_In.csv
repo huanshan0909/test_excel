@@ -1,0 +1,7 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,51:10.0,00:04.6,Click,CMN_iPS_Zoom_Open$wf10,ELEMENT,【拡大表示】を押下する,エレメント,-,-,-
+2,OK,51:14.6,00:04.1,Click,CMN_iPS_Zoom_Options$wf10,ELEMENT,【拡大表示のオプション】を押下する,エレメント,-,-,-
+3,OK,51:18.7,00:01.4,Click,CMN_iPS_Zoom_In$wf10,ELEMENT,【拡大】を押下する,エレメント,-,-,-
+4,OK,51:20.1,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+5,OK,51:23.1,00:04.9,NotFound,EN_iPS_Zoom_Busy$wf30,IMAGE_COLLECTION,【拡大表示の処理中表示】が表示されていないことを確認,テンプレートマッチング,0.41051825,-,EN_iPS_Zoom_Busy
+6,OK,51:28.0,00:02.7,Found,EN_iPS_Zoom_InResult$wf30,IMAGE_COLLECTION,【拡大の結果】が表示されていることを確認,テンプレートマッチング,0.99999247,-,EN_iPS_Zoom_InResult

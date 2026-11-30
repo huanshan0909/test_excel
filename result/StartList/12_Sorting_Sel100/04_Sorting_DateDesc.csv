@@ -1,0 +1,4 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,28:18.2,00:01.6,Click,CMN_iPS_Sorting_Open$wf10,ELEMENT,【並べ替え】を押下する,エレメント,-,-,-
+2,OK,28:19.8,00:05.7,Click,CMN_iPS_Sorting_DateDesc$wf10,ELEMENT,【更新日の降順】を押下する,エレメント,-,-,-
+3,OK,28:25.5,00:03.8,Found,EN_iPS_Sorting_DateDescResult$wf30,IMAGE_COLLECTION,【更新日の降順の結果】が表示されていることを確認,テンプレートマッチング,0.99611208,-,EN_iPS_Sorting_DateDescResult

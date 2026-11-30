@@ -1,0 +1,5 @@
+﻿ステップ番号,実行結果,開始時間,実行時間,コマンド名,パラメータ,パラメータタイプ,操作概要,検索方法,マッチング率,画像グループ,イメージコレクション
+1,OK,05:51.4,00:07.6,Click,CMN_iPS_Preferences_Open$wf10,ELEMENT,【環境設定】を押下する,エレメント,-,-,-
+2,OK,05:59.0,00:03.8,Click,CMN_iPS_Preferences_Apply$wf10,ELEMENT,【設定を適用】を押下する,エレメント,-,-,-
+3,OK,06:02.8,00:03.0,Wait,3,NUMBER,3秒待つ,-,-,-,-
+4,OK,06:05.8,00:04.8,Found,EN_iPS_Preferences_ApplyResult$wf30,IMAGE_COLLECTION,【設定を適用の結果】が表示されていることを確認,テンプレートマッチング,0.99187047,-,EN_iPS_Preferences_ApplyResult
