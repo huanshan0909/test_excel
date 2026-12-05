@@ -726,7 +726,9 @@ def insert_summary_rows_from_orphans(plan, orphan_items):
             if "end" in cols:
                 new_row[cols["end"]] = core.render_time(core.floor_time(last_dt, core.SECOND_US), end_tpl, start_tpl)
             if "duration" in cols:
-                new_row[cols["duration"]] = format_duration_like(insp["duration_us"], dur_tpl)
+                dur_unit = core.unit_us([dur_tpl])
+                floored_dur = insp["duration_us"] - (insp["duration_us"] % dur_unit)
+                new_row[cols["duration"]] = format_duration_like(floored_dur, dur_tpl)
             if "report" in cols:
                 dev = new_row[cols["device"]].strip() if "device" in cols else ""
                 scen = new_row[cols["scenario"]].strip() if "scenario" in cols else ""

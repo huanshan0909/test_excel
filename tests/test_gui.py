@@ -340,6 +340,74 @@ class WorkbenchGuiTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def test_qa_unified_structure_first_repair_priority(self):
+        """Verify '执行修复' stays enabled for backfillable items and runs structure sync BEFORE time repair."""
+        try:
+            tk_root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest("Tk display unavailable: {0}".format(exc))
+        tk_root.withdraw()
+        try:
+            app = repair_gui.TimeRepairApp(tk_root)
+
+            # Scenario A: 0 time changes, ONLY a missing Summary row (01_StoryA on disk, 02_StoryB in Summary)
+            run_a = self.root / "BackfillOnlyRun"
+            sum_a = create_sample_run(run_a, rows=[
+                ("OK", "Win1", "Scen1", "01_Suite", "01_StoryA", "0:00:18", "2026/11/13_00:46:40", "2026/11/13_00:46:58",
+                 [("1", "OK", "46:40.1", "00:18.6", "Click")]),  # 18.6s tests floor-to-18s consistency!
+                ("OK", "Win1", "Scen1", "01_Suite", "02_StoryB", "0:00:08", "2026/11/13_00:46:58", "2026/11/13_00:47:06",
+                 [("1", "OK", "46:58.7", "00:08.0", "Click")]),
+            ])
+            raw_a = sum_a.read_bytes().decode("utf-8-sig").split("\r\n")
+            write_utf8_bom(sum_a, "\r\n".join([l for l in raw_a if "01_StoryA" not in l and l]) + "\r\n")
+
+            app.folder_var.set(str(run_a))
+            app.on_check()
+            self.assertTrue(self._wait_async_done(tk_root, app))
+            self.assertEqual(len(app.plan.changed_documents()), 0)
+            # Top '执行修复' button MUST be enabled (not grayed out!) when backfillable Summary rows exist!
+            self.assertEqual(str(app.repair_btn.cget("state")), "normal")
+
+            with mock.patch.object(repair_gui.messagebox, "askyesno", return_value=True), \
+                 mock.patch.object(repair_gui.messagebox, "showinfo") as info:
+                app.on_repair()
+                self.assertTrue(self._wait_async_done(tk_root, app))
+            info.assert_called_once()
+            self.assertEqual(len(app.issues_tree.get_children()), 0)
+            self.assertEqual(str(app.repair_btn.cget("state")), "disabled")
+            self.assertIn("复检通过", app.status_banner_var.get())
+
+            # Scenario B: BOTH a missing middle Summary row AND a time jump -> one-click unified repair fixes both!
+            run_b = self.root / "CombinedStructAndTime"
+            sum_b = create_sample_run(run_b, rows=[
+                ("OK", "Win1", "Scen1", "01_Suite", "01_StoryA", "0:00:10", "2026/11/13_00:10:00", "2026/11/13_00:10:10",
+                 [("1", "OK", "10:00.0", "00:10.0", "Click")]),
+                ("OK", "Win1", "Scen1", "01_Suite", "02_StoryB", "0:00:08", "2026/11/13_00:10:10", "2026/11/13_00:10:18",
+                 [("1", "OK", "10:10.0", "00:08.0", "Click")]),
+                ("OK", "Win1", "Scen1", "01_Suite", "03_StoryC", "0:00:06", "2026/11/12_00:10:18", "2026/11/12_00:10:24",
+                 [("1", "OK", "10:18.0", "00:06.0", "Done")]),
+            ])
+            raw_b = sum_b.read_bytes().decode("utf-8-sig").split("\r\n")
+            write_utf8_bom(sum_b, "\r\n".join([l for l in raw_b if "02_StoryB" not in l and l]) + "\r\n")
+
+            app.folder_var.set(str(run_b))
+            app.on_check()
+            self.assertTrue(self._wait_async_done(tk_root, app))
+            self.assertEqual(str(app.repair_btn.cget("state")), "normal")
+
+            with mock.patch.object(repair_gui.messagebox, "askyesnocancel", return_value=True) as prompt, \
+                 mock.patch.object(repair_gui.messagebox, "showinfo") as info:
+                app.on_repair()
+                self.assertTrue(self._wait_async_done(tk_root, app))
+            prompt.assert_called_once()
+            info.assert_called_once()
+            self.assertEqual(len(app.issues_tree.get_children()), 0)
+            self.assertEqual(app.plan.summary_rows, 3)
+            self.assertIn("复检通过", app.status_banner_var.get())
+            self.assertEqual(str(app.repair_btn.cget("state")), "disabled")
+        finally:
+            tk_root.destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

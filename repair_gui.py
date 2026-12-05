@@ -263,6 +263,8 @@ class TimeRepairApp:
                     self._on_repair_done(*payload)
                 elif kind == "repair_failed":
                     self._on_repair_failed(payload)
+                elif kind == "unified_repair_done":
+                    self._on_unified_repair_done(*payload)
             except Exception as exc:
                 self._set_busy(False, "界面更新异常")
                 self.status_banner_var.set("界面更新失败：{0}".format(exc))
@@ -681,6 +683,38 @@ class TimeRepairApp:
             raw = raw[1:-1].strip()
         return raw
 
+    def _repair_capabilities(self):
+        can_time_repair = (
+            self.plan is not None
+            and self.last_report is not None
+            and bool(self.last_report.get("can_apply"))
+            and len(self.plan.changed_documents()) > 0
+            and self.plan.status == "preview"
+        )
+        backfill_items = []
+        safe_missing_items = []
+        disc_missing_items = []
+        name_mismatches = []
+        sa = self.suite_analysis_data
+        if sa and self.plan is not None and not self.plan.errors:
+            for s in sa.get("suites", []):
+                for m in s.get("missing_csvs", []):
+                    if m.get("summary_seq_continuous"):
+                        safe_missing_items.append(m)
+                    else:
+                        disc_missing_items.append(m)
+                name_mismatches.extend(s.get("name_mismatches", []))
+                for orph in s.get("orphan_stories", []):
+                    if orph.get("fills_summary_gap"):
+                        backfill_items.append(orph)
+        return {
+            "can_time_repair": can_time_repair,
+            "backfill_items": backfill_items,
+            "safe_missing_items": safe_missing_items,
+            "disc_missing_items": disc_missing_items,
+            "name_mismatches": name_mismatches,
+        }
+
     def _update_buttons(self):
         if self.busy:
             for btn in (
@@ -699,12 +733,13 @@ class TimeRepairApp:
         self.browse_dir_btn.configure(state=tk.NORMAL)
         self.browse_file_btn.configure(state=tk.NORMAL)
         self.check_btn.configure(state=tk.NORMAL)
+        caps = self._repair_capabilities()
         can_repair = (
-            self.plan is not None
-            and self.last_report is not None
-            and bool(self.last_report.get("can_apply"))
-            and len(self.plan.changed_documents()) > 0
-            and self.plan.status == "preview"
+            caps["can_time_repair"]
+            or bool(caps["backfill_items"])
+            or bool(caps["safe_missing_items"])
+            or bool(caps["name_mismatches"])
+            or bool(caps["disc_missing_items"])
         )
         self.repair_btn.configure(state=tk.NORMAL if can_repair else tk.DISABLED)
         self.export_btn.configure(state=tk.NORMAL if self.last_report is not None else tk.DISABLED)
@@ -896,7 +931,21 @@ class TimeRepairApp:
         if show_lw:
             hint_parts.append("长等待 {0} 处 ({1:g}~{2:g}s)".format(lw["count"], lw["min"], lw["max"]))
         if show_suite:
-            hint_parts.append("Suite 序列异常 {0} 处".format(ss_sum["issue_suites"]))
+            auto_sync_parts = []
+            if ss_sum.get("backfill_orphans"):
+                auto_sync_parts.append("回填 {0} 行".format(ss_sum["backfill_orphans"]))
+            if ss_sum.get("safe_missing_csvs"):
+                auto_sync_parts.append("生成 {0} CSV".format(ss_sum["safe_missing_csvs"]))
+            if ss_sum.get("name_mismatches"):
+                auto_sync_parts.append("名称不一致 {0} 处".format(ss_sum["name_mismatches"]))
+            if auto_sync_parts:
+                hint_parts.append(
+                    "Suite 异常 {0} 处（{1}；优先于时间修复，点「执行修复」可自动按顺序一步完成）".format(
+                        ss_sum["issue_suites"], "、".join(auto_sync_parts)
+                    )
+                )
+            else:
+                hint_parts.append("Suite 序列异常 {0} 处".format(ss_sum["issue_suites"]))
         if hint_parts:
             self.smart_hint_var.set("提示：" + "  |  ".join(hint_parts))
             self.hint_bar.pack(fill=tk.X, anchor=tk.W, pady=(4, 0))
@@ -962,9 +1011,23 @@ class TimeRepairApp:
             self.status_banner_var.set("未找到外部 Summary，仅检查了内部明细时间连续性。")
             self.banner_label.configure(foreground="#B25E09")
         elif items or ss_sum.get("issue_suites"):
-            self.status_banner_var.set(
-                "共 {0} 条提示项{1}；无需修改时间单元格。".format(len(items), suite_note)
-            )
+            auto_parts = []
+            if ss_sum.get("backfill_orphans"):
+                auto_parts.append("可回填 Summary {0} 行".format(ss_sum["backfill_orphans"]))
+            if ss_sum.get("safe_missing_csvs"):
+                auto_parts.append("可生成缺失 CSV {0} 份".format(ss_sum["safe_missing_csvs"]))
+            if ss_sum.get("name_mismatches"):
+                auto_parts.append("名称不一致 {0} 处".format(ss_sum["name_mismatches"]))
+            if auto_parts:
+                self.status_banner_var.set(
+                    "发现结构待同步项（{0}）→ 可直接点击「执行修复」先同步结构再自动对齐时间。".format(
+                        "、".join(auto_parts)
+                    )
+                )
+            else:
+                self.status_banner_var.set(
+                    "共 {0} 条提示项{1}；无需修改时间单元格。".format(len(items), suite_note)
+                )
             self.banner_label.configure(foreground="#B25E09")
         else:
             self.status_banner_var.set("检查通过：时间连续且汇总与明细完全一致。")
@@ -1549,11 +1612,77 @@ class TimeRepairApp:
     def on_repair(self):
         if self.busy or self.plan is None or self.last_report is None or self.last_summary is None:
             return
+        caps = self._repair_capabilities()
+        can_time = caps["can_time_repair"]
+        backfill_items = caps["backfill_items"]
+        safe_missing_items = caps["safe_missing_items"]
+        name_mismatches = caps["name_mismatches"]
+        disc_missing_items = caps["disc_missing_items"]
+        has_auto_struct = bool(backfill_items or safe_missing_items)
+
+        # Case 1: Only manual-decision structural items remain (no time changes, no auto-sync items).
+        if not can_time and not has_auto_struct:
+            if name_mismatches:
+                self.bottom_tabs.select(1)
+                self.on_fix_name_mismatches()
+                return
+            if disc_missing_items:
+                self.bottom_tabs.select(1)
+                self.on_generate_missing_csvs()
+                return
+            messagebox.showinfo(APP_TITLE, "当前没有需要修复的项目。")
+            return
+
+        # Case 2: Safe structural auto-sync items exist (either alone or together with time changes).
+        # Priority rule: ALWAYS sync structure (backfill Summary / generate continuous CSV) BEFORE repairing timestamps!
+        if has_auto_struct:
+            struct_lines = []
+            if backfill_items:
+                struct_lines.append("• 从磁盘回填 {0} 条缺失记录到 Summary.csv".format(len(backfill_items)))
+            if safe_missing_items:
+                struct_lines.append("• 按连续 Summary 生成 {0} 个缺失明细 CSV".format(len(safe_missing_items)))
+            struct_desc = "\n".join(struct_lines)
+            if can_time:
+                files_count = len(self.plan.changed_documents())
+                cells_count = len(self.last_report["changes"])
+                answer = messagebox.askyesnocancel(
+                    "确认修复顺序（推荐先结构同步，再修时间）",
+                    "同时检测到 Suite 结构缺漏与时间链异常：\n\n"
+                    "【优先级 1：结构同步】\n{0}\n\n"
+                    "【优先级 2：时间链修复】\n• 当前预计修改 {1} 个文件共 {2} 个时间单元格（结构同步后将自动重算）\n\n"
+                    "说明：若先修时间再回填行，插回的行会再次打断时间链。推荐一步到位先同步结构、再一次性修平时间（全程自动备份）。\n\n"
+                    "• 是（推荐）→ 先完成结构同步，再自动重算并一次性修复时间链\n"
+                    "• 否 → 仅修复当前时间单元格（暂不回填/生成）\n"
+                    "• 取消 → 放弃操作".format(struct_desc, files_count, cells_count),
+                )
+                if answer is None:
+                    self._log("用户取消了修复操作，未修改任何文件。")
+                    return
+                if answer:
+                    self._run_unified_repair_async(backfill_items, safe_missing_items)
+                    return
+                # User explicitly chose "No" -> fall through to time-only repair.
+            else:
+                confirmed = messagebox.askyesno(
+                    "确认执行结构同步与时间对齐",
+                    "检测到以下可自动同步的 Suite 结构问题：\n\n{0}\n\n"
+                    "执行顺序（全程自动备份）：\n"
+                    "1. 先备份原文件并完成上述结构同步\n"
+                    "2. 自动重新检查时间链；若插回记录导致时间错位，一并修平并复检\n\n"
+                    "是否确认执行？".format(struct_desc),
+                )
+                if not confirmed:
+                    self._log("用户取消了结构同步与修复操作。")
+                    return
+                self._run_unified_repair_async(backfill_items, safe_missing_items)
+                return
+
+        # Case 3: Time-cell repair only.
         locked = self.plan.check_file_locks()
         if locked:
             messagebox.showerror(
                 "文件正被占用",
-                "以下文件正被其他程序（如 Excel）打开锁定，请先关闭后再试：\n\n"
+                "以下文件正被其他程序（如 Excel）打开锁定或为只读属性，请先处理后再试：\n\n"
                 + "\n".join(str(p) for p in locked[:10]),
             )
             return
@@ -1617,6 +1746,146 @@ class TimeRepairApp:
             self._ui_queue.put(("repair_done", (plan, applied_report, recheck_bundle, recheck_error, target)))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _run_unified_repair_async(self, backfill_items, safe_missing_items):
+        plan = self.plan
+        target = self._target_path()
+        allow_parent = self.last_allow_parent
+        try:
+            recheck_options = self._build_options()
+        except core.RepairError:
+            recheck_options = plan.options
+
+        self._set_busy(True, "正在按优先级执行：1.结构同步 → 2.重算时间链 → 3.自动复检...")
+        self._log(
+            "开始一键联动修复：回填 Summary {0} 行、生成缺失 CSV {1} 份，随后自动重算并修平时间链...".format(
+                len(backfill_items), len(safe_missing_items)
+            )
+        )
+
+        def worker():
+            stats = {
+                "backfilled": 0,
+                "generated_csvs": 0,
+                "changed_files": 0,
+                "changed_cells": 0,
+                "backups": [],
+                "time_error": None,
+                "strict_blocked": False,
+            }
+            try:
+                if backfill_items:
+                    inserted, bf_backups = suite_sync.insert_summary_rows_from_orphans(plan, backfill_items)
+                    stats["backfilled"] = inserted
+                    stats["backups"].extend(str(p) for p in bf_backups)
+                if safe_missing_items:
+                    created = suite_sync.generate_missing_story_csvs(plan, safe_missing_items)
+                    stats["generated_csvs"] = len(created)
+            except Exception as exc:
+                self._ui_queue.put(("repair_failed", exc))
+                return
+
+            try:
+                mid_plan = core.build_plan(target, recheck_options, allow_parent_summary=allow_parent)
+                if mid_plan.changed_documents():
+                    if mid_plan.errors:
+                        stats["time_error"] = mid_plan.errors[0]["message"]
+                    elif mid_plan.options.strict and mid_plan.warnings():
+                        stats["strict_blocked"] = True
+                    else:
+                        mid_plan.apply()
+                        rep = mid_plan.report()
+                        stats["changed_files"] = len(rep["changed_files"])
+                        stats["changed_cells"] = len(rep["changes"])
+                        if mid_plan.backup_path:
+                            stats["backups"].append(str(mid_plan.backup_path))
+            except Exception as exc:
+                stats["time_error"] = str(exc)
+
+            recheck_bundle = None
+            recheck_error = None
+            try:
+                final_plan = core.build_plan(target, recheck_options, allow_parent_summary=allow_parent)
+                missing_notice = (
+                    final_plan.single_file is None
+                    and len(final_plan.summary_paths) == 0
+                    and not final_plan.options.time_only
+                    and not final_plan.errors
+                )
+                final_report, final_items, final_grouped, final_summary = diag.build_diagnostics(
+                    final_plan, missing_summary_notice=missing_notice
+                )
+                recheck_bundle = (final_plan, final_report, final_items, final_grouped, final_summary)
+            except Exception as exc:
+                recheck_error = exc
+
+            self._ui_queue.put(("unified_repair_done", (stats, recheck_bundle, recheck_error, target)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_unified_repair_done(self, stats, recheck_bundle, recheck_error, target):
+        if stats["backups"]:
+            self.last_backup_dir = stats["backups"][-1]
+        done_parts = []
+        if stats["backfilled"]:
+            done_parts.append("回填 Summary {0} 行".format(stats["backfilled"]))
+        if stats["generated_csvs"]:
+            done_parts.append("生成缺失 CSV {0} 份".format(stats["generated_csvs"]))
+        if stats["changed_cells"]:
+            done_parts.append("修复时间 {0} 文件/{1} 格".format(stats["changed_files"], stats["changed_cells"]))
+        summary_action = "、".join(done_parts) if done_parts else "已完成结构同步"
+        self._log("联动修复完成：{0}".format(summary_action))
+
+        if recheck_bundle is None:
+            self._clear_results_view()
+            self._set_busy(False, "联动修复完成（自动复检异常，请手动点击“开始检查”）")
+            self.status_banner_var.set("联动修复完成（{0}），但自动复检异常：{1}".format(summary_action, recheck_error))
+            self.banner_label.configure(foreground="#B25E09")
+            messagebox.showinfo(
+                APP_TITLE,
+                "已完成：{0}。\n提示：自动复检异常（{1}），请手动点击“开始检查”。".format(summary_action, recheck_error),
+            )
+            return
+
+        recheck_plan, recheck_report, recheck_items, recheck_grouped, recheck_summary = recheck_bundle
+        self._on_check_done(
+            recheck_plan,
+            recheck_report,
+            recheck_items,
+            recheck_grouped,
+            recheck_summary,
+            target,
+            suppress_empty_alert=True,
+        )
+
+        rem_items = len(recheck_items)
+        rem_suite = (recheck_summary.get("suite_summary") or {}).get("issue_suites", 0)
+        extra_lines = []
+        if stats["time_error"]:
+            extra_lines.append("注意：结构已同步，但时间修复阶段遇到问题：{0}".format(stats["time_error"]))
+        elif stats["strict_blocked"]:
+            extra_lines.append("注意：结构已同步，但严格模式(--strict)下仍有警告，未自动写入时间修改。")
+
+        if rem_items == 0 and rem_suite == 0 and recheck_summary["changed_cells"] == 0 and not extra_lines:
+            self.status_banner_var.set("联动修复完成（{0}）→ 复检通过：结构与时间全部一致！".format(summary_action))
+            self.banner_label.configure(foreground="#1B5E20")
+            extra_lines.append("自动复检通过：未发现剩余结构或时间异常。")
+        else:
+            suite_txt = "、Suite 异常 {0} 处".format(rem_suite) if rem_suite else ""
+            self.status_banner_var.set(
+                "联动修复完成（{0}）→ 复检剩余 {1} 项提示/待确认项{2}。".format(
+                    summary_action, rem_items, suite_txt
+                )
+            )
+            self.banner_label.configure(foreground="#1B5E20" if recheck_summary["errors"] == 0 and not stats["time_error"] else "#B25E09")
+            extra_lines.append("自动复检后剩余 {0} 项提示/待确认项{1}（已刷新列表）。".format(rem_items, suite_txt))
+
+        backup_info = "\n备份位置：\n" + "\n".join(stats["backups"][:4]) if stats["backups"] else ""
+        self.footer_var.set("联动修复完成并已自动复检（可通过“备份/还原”随时撤销）")
+        messagebox.showinfo(
+            APP_TITLE,
+            "修复已完成！\n\n已执行：{0}\n{1}{2}".format(summary_action, "\n".join(extra_lines), backup_info),
+        )
 
     def _on_repair_done(self, applied_plan, applied_report, recheck_bundle, recheck_error, target):
         self.last_backup_dir = str(applied_plan.backup_path) if applied_plan.backup_path else None
