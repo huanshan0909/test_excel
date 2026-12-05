@@ -4,6 +4,7 @@
 
 import ctypes
 import json
+import queue
 import sys
 import threading
 import tkinter as tk
@@ -20,6 +21,33 @@ import repair_suite_sync as suite_sync
 APP_TITLE = "测试报告时间检查与修复工具"
 PREFS_PATH = Path.home() / ".time_repair_gui.json"
 MAX_RECENT = 8
+
+
+def _safe_exists(path_str):
+    if not path_str:
+        return False
+    try:
+        return Path(path_str).expanduser().exists()
+    except (OSError, ValueError):
+        return False
+
+
+def _safe_is_file(path_str):
+    if not path_str:
+        return False
+    try:
+        return Path(path_str).expanduser().is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _safe_is_dir(path_str):
+    if not path_str:
+        return False
+    try:
+        return Path(path_str).expanduser().is_dir()
+    except (OSError, ValueError):
+        return False
 
 
 def app_base_dir():
@@ -139,6 +167,9 @@ class TimeRepairApp:
         self.last_backup_dir = None
         self.ignored_breaks = set()
         self.busy = False
+        self._closed = False
+        self._ui_queue = queue.Queue()
+        self._poll_after_id = None
         self._suspend_invalidation = False
         self._advanced_visible = False
         self._sort_reverse = {}
@@ -178,6 +209,59 @@ class TimeRepairApp:
         self._build_ui()
         self._bind_watchers()
         self._update_buttons()
+        self.root.bind("<Destroy>", self._on_root_destroy, add="+")
+        self._schedule_ui_poll()
+
+    def _on_root_destroy(self, event=None):
+        if event is None or event.widget is self.root:
+            self._closed = True
+            if self._poll_after_id is not None:
+                try:
+                    self.root.after_cancel(self._poll_after_id)
+                except Exception:
+                    pass
+                self._poll_after_id = None
+
+    def _schedule_ui_poll(self):
+        if self._closed:
+            return
+        try:
+            self._poll_after_id = self.root.after(30, self._poll_ui_queue)
+        except tk.TclError:
+            self._closed = True
+
+    def process_ui_queue(self):
+        """Drain any pending worker thread results safely on the Tk main thread."""
+        processed = 0
+        while not self._closed:
+            try:
+                kind, payload = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            processed += 1
+            try:
+                if kind == "check_done":
+                    self._on_check_done(*payload)
+                elif kind == "check_failed":
+                    self._on_check_failed(payload)
+                elif kind == "repair_done":
+                    self._on_repair_done(*payload)
+                elif kind == "repair_failed":
+                    self._on_repair_failed(payload)
+            except Exception as exc:
+                self._set_busy(False, "界面更新异常")
+                self.status_banner_var.set("界面更新失败：{0}".format(exc))
+                self.banner_label.configure(foreground="#B00020")
+                self._log("界面更新异常：{0}".format(exc))
+                messagebox.showerror(APP_TITLE, "界面更新过程中出现异常：\n{0}".format(exc))
+        return processed
+
+    def _poll_ui_queue(self):
+        self._poll_after_id = None
+        if self._closed:
+            return
+        self.process_ui_queue()
+        self._schedule_ui_poll()
 
     def _configure_style(self):
         style = ttk.Style(self.root)
@@ -498,20 +582,35 @@ class TimeRepairApp:
         self.search_var.trace_add("write", lambda *_: self._refresh_issue_tree())
         self.only_repairable_var.trace_add("write", lambda *_: self._refresh_issue_tree())
 
+    def _clear_results_view(self):
+        self.all_items = []
+        self.filtered_items = []
+        self.grouped_changes = []
+        self.last_summary = None
+        self.suite_analysis_data = None
+        self._clear_tree(self.issues_tree)
+        self._clear_tree(self.change_files_tree)
+        self._clear_tree(self.change_rows_tree)
+        self._clear_tree(self.suite_tree)
+        for key, label in self.filter_btn_labels.items():
+            self.filter_buttons[key].configure(text=label)
+        self.summary_source_var.set("")
+        self.hint_bar.pack_forget()
+        self.bottom_tabs.tab(1, text="Suite 序列同步")
+        self._show_inspector(None)
+        self._show_suite_detail(None)
+
     def _invalidate_plan(self):
         if self._suspend_invalidation or self.busy:
             return
-        if self.plan is not None or self.last_report is not None:
+        if self.plan is not None or self.last_report is not None or self.all_items:
             self.plan = None
             self.last_report = None
-            self.suite_analysis_data = None
             self.ignored_breaks.clear()
-            self.summary_source_var.set("")
-            self.hint_bar.pack_forget()
-            self.bottom_tabs.tab(1, text="Suite 序列同步")
+            self._clear_results_view()
             self.status_banner_var.set("目录或策略已变更，请重新点击“开始检查”。")
             self.banner_label.configure(foreground="#333333")
-            self._update_buttons()
+        self._update_buttons()
 
     def on_toggle_advanced(self):
         self._advanced_visible = not self._advanced_visible
@@ -581,7 +680,7 @@ class TimeRepairApp:
         )
         self.repair_btn.configure(state=tk.NORMAL if can_repair else tk.DISABLED)
         self.export_btn.configure(state=tk.NORMAL if self.last_report is not None else tk.DISABLED)
-        has_target = bool(self.folder_var.get().strip()) and Path(self.folder_var.get().strip()).exists()
+        has_target = _safe_exists(self.folder_var.get().strip())
         self.backup_mgr_btn.configure(state=tk.NORMAL if has_target else tk.DISABLED)
         self._update_inspector_buttons(self._selected_issue())
         self._update_suite_buttons()
@@ -600,17 +699,25 @@ class TimeRepairApp:
         )
 
     def on_browse_dir(self):
+        if self.busy:
+            return
         initial = self.folder_var.get().strip() or str(app_base_dir())
-        if Path(initial).is_file():
+        if _safe_is_file(initial):
             initial = str(Path(initial).parent)
+        if not _safe_is_dir(initial):
+            initial = str(app_base_dir())
         chosen = filedialog.askdirectory(title="选择报告目录（支持包含多个 result / No.A 的目录）", initialdir=initial)
         if chosen:
             self.folder_var.set(chosen)
 
     def on_browse_file(self):
+        if self.busy:
+            return
         initial = self.folder_var.get().strip() or str(app_base_dir())
-        if Path(initial).is_file():
+        if _safe_is_file(initial):
             initial = str(Path(initial).parent)
+        if not _safe_is_dir(initial):
+            initial = str(app_base_dir())
         chosen = filedialog.askopenfilename(
             title="选择单个分隔文本表格",
             initialdir=initial,
@@ -640,15 +747,20 @@ class TimeRepairApp:
         return False
 
     def on_check(self, reset_ignored=True):
+        if self.busy:
+            return
         target = self.folder_var.get().strip()
         if not target:
             messagebox.showwarning(APP_TITLE, "请先选择需要检查的文件夹或文件。")
             return
-        if not Path(target).exists():
-            messagebox.showerror(APP_TITLE, "所选路径不存在：\n{0}".format(target))
+        if not _safe_exists(target):
+            messagebox.showerror(APP_TITLE, "所选路径不存在或格式无效：\n{0}".format(target))
             return
         if reset_ignored:
             self.ignored_breaks.clear()
+            self.filter_group_var.set("all")
+            self.only_repairable_var.set(False)
+            self.search_var.set("")
         try:
             options = self._build_options()
         except core.RepairError as exc:
@@ -681,13 +793,14 @@ class TimeRepairApp:
                 report, items, grouped, summary = diag.build_diagnostics(
                     plan, missing_summary_notice=missing_notice
                 )
-                self.root.after(0, lambda: self._on_check_done(plan, report, items, grouped, summary, target))
+                self._ui_queue.put(("check_done", (plan, report, items, grouped, summary, target)))
             except Exception as exc:
-                self.root.after(0, lambda err=exc: self._on_check_failed(err))
+                self._ui_queue.put(("check_failed", exc))
 
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_check_failed(self, exc):
+        self._clear_results_view()
         self._set_busy(False, "检查失败")
         self.status_banner_var.set("检查失败：{0}".format(exc))
         self.banner_label.configure(foreground="#B00020")
@@ -707,7 +820,11 @@ class TimeRepairApp:
 
         inv = report["inventory"]
         summary_files = inv["summary_files"]
-        if summary_files:
+        if inv["files"] == 0:
+            self.summary_source_var.set("空目录（0 个文件）")
+        elif inv["csv_files"] == 0:
+            self.summary_source_var.set("已扫描 {0} 个文件（无有效时间表格）".format(inv["files"]))
+        elif summary_files:
             if len(summary_files) == 1:
                 src_txt = Path(summary_files[0]).name
             else:
@@ -771,6 +888,12 @@ class TimeRepairApp:
             )
         )
         self._set_busy(False, "检查完成：{0}".format(summary["post_check"]["message"]))
+        if summary["errors"] > 0 and inv["csv_files"] == 0:
+            first_msg = report["errors"][0]["message"] if report["errors"] else "未找到可检查的 CSV 或文本表格。"
+            messagebox.showwarning(
+                APP_TITLE,
+                "未发现可检查的时间表格：\n\n{0}\n\n目录：{1}".format(first_msg, target),
+            )
 
     def _update_banner(self, plan, report, items, summary):
         counts = summary["group_counts"]
@@ -778,7 +901,10 @@ class TimeRepairApp:
         ss_sum = summary.get("suite_summary") or {}
         suite_note = "、Suite异常 {0}".format(ss_sum["issue_suites"]) if ss_sum.get("issue_suites") else ""
         if summary["errors"] > 0:
-            self.status_banner_var.set("发现 {0} 项严重错误，请处理后重试。".format(summary["errors"]))
+            if summary["errors"] == 1 and report["errors"]:
+                self.status_banner_var.set("检查未通过：{0}".format(report["errors"][0]["message"]))
+            else:
+                self.status_banner_var.set("发现 {0} 项严重错误，请处理后重试。".format(summary["errors"]))
             self.banner_label.configure(foreground="#B00020")
         elif not report["can_apply"]:
             self.status_banner_var.set("严格模式下存在 {0} 项警告，已阻止写入。".format(summary["warnings"]))
@@ -814,11 +940,14 @@ class TimeRepairApp:
         self._refresh_issue_tree()
 
     def on_switch_ignore_long_gaps(self):
+        if self.busy:
+            return
         self._suspend_invalidation = True
         self.ignore_long_gaps_var.set(True)
         self._suspend_invalidation = False
         target = self.folder_var.get().strip()
-        if not target:
+        if not _safe_exists(target):
+            messagebox.showerror(APP_TITLE, "所选路径不存在或格式无效：\n{0}".format(target))
             return
         try:
             options = self._build_options()
@@ -912,7 +1041,7 @@ class TimeRepairApp:
         return None
 
     def _update_inspector_buttons(self, item):
-        has_file = item is not None and Path(item["file"]).is_file()
+        has_file = item is not None and _safe_is_file(item["file"])
         self.preview_row_btn.configure(state=tk.NORMAL if has_file else tk.DISABLED)
         self.locate_dir_btn.configure(state=tk.NORMAL if item is not None else tk.DISABLED)
         self.open_file_btn.configure(state=tk.NORMAL if has_file else tk.DISABLED)
@@ -968,12 +1097,15 @@ class TimeRepairApp:
         item = self._selected_issue()
         if item is None or not item["repairable"] or item["break_key"] is None or self.busy:
             return
+        target = self.folder_var.get().strip()
+        if not _safe_exists(target):
+            messagebox.showerror(APP_TITLE, "所选路径不存在或格式无效：\n{0}".format(target))
+            return
         key = item["break_key"]
         if key in self.ignored_breaks:
             self.ignored_breaks.remove(key)
         else:
             self.ignored_breaks.add(key)
-        target = self.folder_var.get().strip()
         try:
             options = self._build_options()
         except core.RepairError as exc:
@@ -1135,7 +1267,7 @@ class TimeRepairApp:
         self.suite_detail_text.configure(state=tk.DISABLED)
 
     def on_generate_missing_csvs(self):
-        if self.plan is None or self.suite_analysis_data is None:
+        if self.busy or self.plan is None or self.suite_analysis_data is None:
             return
         safe_missing = []
         disc_missing = []
@@ -1203,7 +1335,7 @@ class TimeRepairApp:
             messagebox.showerror(APP_TITLE, "生成失败：\n{0}".format(exc))
 
     def on_backfill_summary_rows(self):
-        if self.plan is None or self.suite_analysis_data is None:
+        if self.busy or self.plan is None or self.suite_analysis_data is None:
             return
         candidates = []
         for s in self.suite_analysis_data.get("suites", []):
@@ -1240,7 +1372,7 @@ class TimeRepairApp:
             messagebox.showerror(APP_TITLE, "回填失败：\n{0}".format(exc))
 
     def on_fix_name_mismatches(self):
-        if self.plan is None or self.suite_analysis_data is None:
+        if self.busy or self.plan is None or self.suite_analysis_data is None:
             return
         all_mm = []
         for s in self.suite_analysis_data.get("suites", []):
@@ -1275,7 +1407,7 @@ class TimeRepairApp:
             messagebox.showerror(APP_TITLE, "修正失败：\n{0}".format(exc))
 
     def on_quarantine_orphans(self):
-        if self.plan is None or self.suite_analysis_data is None:
+        if self.busy or self.plan is None or self.suite_analysis_data is None:
             return
         all_orphans = []
         for s in self.suite_analysis_data.get("suites", []):
@@ -1361,7 +1493,7 @@ class TimeRepairApp:
             dialogs.CsvRowPreviewDialog(self.root, entry["file"], highlight_row=first_row)
 
     def on_repair(self):
-        if self.plan is None or self.last_report is None or self.last_summary is None:
+        if self.busy or self.plan is None or self.last_report is None or self.last_summary is None:
             return
         locked = self.plan.check_file_locks()
         if locked:
@@ -1403,9 +1535,9 @@ class TimeRepairApp:
             try:
                 plan.apply()
                 report = plan.report()
-                self.root.after(0, lambda: self._on_repair_done(plan, report))
+                self._ui_queue.put(("repair_done", (plan, report)))
             except Exception as exc:
-                self.root.after(0, lambda err=exc: self._on_repair_failed(err))
+                self._ui_queue.put(("repair_failed", exc))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -1436,8 +1568,11 @@ class TimeRepairApp:
         messagebox.showerror(APP_TITLE, "修复未完成：\n{0}".format(exc))
 
     def on_backup_manager(self):
+        if self.busy:
+            return
         target = self.folder_var.get().strip()
-        if not target:
+        if not _safe_exists(target):
+            messagebox.showwarning(APP_TITLE, "请先选择有效的报告目录或文件。")
             return
 
         def on_restored(backup_path, restored):
@@ -1447,11 +1582,13 @@ class TimeRepairApp:
         dialogs.BackupRestoreDialog(self.root, target, on_restored=on_restored)
 
     def on_export_report(self):
-        if self.last_report is None or self.last_summary is None:
+        if self.busy or self.last_report is None or self.last_summary is None:
             return
         initial_dir = self.folder_var.get().strip() or str(app_base_dir())
-        if Path(initial_dir).is_file():
+        if _safe_is_file(initial_dir):
             initial_dir = str(Path(initial_dir).parent)
+        if not _safe_is_dir(initial_dir):
+            initial_dir = str(app_base_dir())
         save_path = filedialog.asksaveasfilename(
             title="导出诊断与变更报告",
             initialdir=initial_dir,

@@ -193,10 +193,15 @@ class BackupRestoreDialog(tk.Toplevel):
         self.tree.column("path", width=260, anchor=tk.W)
         self.tree.pack(fill=tk.BOTH, expand=True)
 
+        self.empty_label_var = tk.StringVar(value="")
+        ttk.Label(outer, textvariable=self.empty_label_var, foreground="#666666").pack(anchor=tk.W, pady=(4, 0))
+
         btns = ttk.Frame(outer, padding=(0, 8, 0, 0))
         btns.pack(fill=tk.X)
-        ttk.Button(btns, text="还原选中备份", command=self._on_restore).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(btns, text="打开备份文件夹", command=self._on_open_dir).pack(side=tk.LEFT, padx=(0, 8))
+        self.restore_btn = ttk.Button(btns, text="还原选中备份", command=self._on_restore)
+        self.restore_btn.pack(side=tk.LEFT, padx=(0, 8))
+        self.open_dir_btn = ttk.Button(btns, text="打开备份文件夹", command=self._on_open_dir)
+        self.open_dir_btn.pack(side=tk.LEFT, padx=(0, 8))
         ttk.Button(btns, text="刷新", command=self._refresh).pack(side=tk.LEFT)
         ttk.Button(btns, text="关闭", command=self.destroy).pack(side=tk.RIGHT)
 
@@ -217,6 +222,13 @@ class BackupRestoreDialog(tk.Toplevel):
             )
         if self.backups:
             self.tree.selection_set("0")
+            self.empty_label_var.set("共找到 {0} 条历史备份记录。".format(len(self.backups)))
+            self.restore_btn.configure(state=tk.NORMAL)
+            self.open_dir_btn.configure(state=tk.NORMAL)
+        else:
+            self.empty_label_var.set("当前目录暂无历史备份记录（执行修复或同步操作后会自动创建备份）。")
+            self.restore_btn.configure(state=tk.DISABLED)
+            self.open_dir_btn.configure(state=tk.DISABLED)
 
     def _selected_backup(self):
         sel = self.tree.selection()

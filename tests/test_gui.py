@@ -210,6 +210,134 @@ class WorkbenchGuiTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def _wait_async_done(self, tk_root, app, timeout=5.0):
+        import time
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            app.process_ui_queue()
+            tk_root.update()
+            if not app.busy:
+                return True
+            time.sleep(0.02)
+        return False
+
+    def test_qa_empty_folder_invalid_inputs_and_async_lifecycle(self):
+        """End-to-end QA test driving real async on_check/on_repair across empty, invalid, and valid states."""
+        try:
+            tk_root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest("Tk display unavailable: {0}".format(exc))
+        tk_root.withdraw()
+        try:
+            app = repair_gui.TimeRepairApp(tk_root)
+
+            # 1. Empty path -> warning, buttons stay enabled
+            app.folder_var.set("")
+            with mock.patch.object(repair_gui.messagebox, "showwarning") as warn:
+                app.on_check()
+            warn.assert_called_once()
+            self.assertFalse(app.busy)
+            self.assertEqual(str(app.check_btn.cget("state")), "normal")
+
+            # 2. Illegal Windows path characters -> must never crash trace or on_check
+            app.folder_var.set("C:\\bad*?invalid<>path")
+            tk_root.update()
+            with mock.patch.object(repair_gui.messagebox, "showerror") as err:
+                app.on_check()
+            err.assert_called_once()
+            self.assertFalse(app.busy)
+            self.assertEqual(str(app.check_btn.cget("state")), "normal")
+
+            # 3. Invalid max_gap / replacement_gap -> error, buttons stay enabled
+            empty_dir = self.root / "EmptyDir"
+            empty_dir.mkdir()
+            app.folder_var.set(str(empty_dir))
+            app.max_gap_var.set("not-a-number")
+            with mock.patch.object(repair_gui.messagebox, "showerror") as err:
+                app.on_check()
+            err.assert_called_once()
+            self.assertFalse(app.busy)
+            app.max_gap_var.set("30")
+
+            # 4. Empty folder real async on_check -> clear warning, buttons UNLOCKED!
+            with mock.patch.object(repair_gui.messagebox, "showwarning") as warn:
+                app.on_check()
+                done = self._wait_async_done(tk_root, app)
+            self.assertTrue(done, "Worker did not finish or UI remained stuck busy!")
+            self.assertFalse(app.busy)
+            warn.assert_called_once()
+            self.assertIn("空", app.status_banner_var.get())
+            self.assertEqual(str(app.check_btn.cget("state")), "normal")
+            self.assertEqual(str(app.browse_dir_btn.cget("state")), "normal")
+            self.assertEqual(str(app.browse_file_btn.cget("state")), "normal")
+            self.assertEqual(str(app.repair_btn.cget("state")), "disabled")
+
+            # 5. Folder with only non-table files -> clear warning, buttons UNLOCKED!
+            junk_dir = self.root / "JunkDir"
+            junk_dir.mkdir()
+            (junk_dir / "notes.txt").write_text("hello world\n", encoding="utf-8")
+            (junk_dir / "pic.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            app.folder_var.set(str(junk_dir))
+            with mock.patch.object(repair_gui.messagebox, "showwarning") as warn:
+                app.on_check()
+                done = self._wait_async_done(tk_root, app)
+            self.assertTrue(done)
+            self.assertFalse(app.busy)
+            warn.assert_called_once()
+            self.assertIn("已扫描 2 个文件", app.status_banner_var.get())
+            self.assertEqual(str(app.check_btn.cget("state")), "normal")
+
+            # 6. Full async check -> repair -> re-check lifecycle on a damaged report
+            run_dir = self.root / "RealAsyncRun"
+            rows = [
+                ("OK", "Win1", "Scen1", "01_Suite", "01_StoryA", "0:00:10", "2026/11/13_00:10:00", "2026/11/13_00:10:10",
+                 [("1", "OK", "10:00.0", "00:10.0", "Click")]),
+                ("OK", "Win1", "Scen1", "01_Suite", "02_StoryB", "0:00:08", "2026/11/13_00:10:02", "2026/11/13_00:10:10",
+                 [("1", "OK", "10:02.0", "00:08.0", "Click")]),
+            ]
+            create_sample_run(run_dir, rows=rows)
+            app.folder_var.set(str(run_dir))
+            app.on_check()
+            self.assertTrue(self._wait_async_done(tk_root, app))
+            self.assertEqual(str(app.repair_btn.cget("state")), "normal")
+            self.assertGreater(len(app.issues_tree.get_children()), 0)
+
+            # Switching folder must immediately clear stale issues from previous folder
+            app.folder_var.set(str(empty_dir))
+            tk_root.update()
+            self.assertEqual(len(app.issues_tree.get_children()), 0)
+            self.assertEqual(len(app.change_files_tree.get_children()), 0)
+
+            # Switch back, async check, async repair, and re-check clean
+            app.folder_var.set(str(run_dir))
+            app.on_check()
+            self.assertTrue(self._wait_async_done(tk_root, app))
+            with mock.patch.object(repair_gui.messagebox, "askyesno", return_value=True), \
+                 mock.patch.object(repair_gui.messagebox, "showinfo") as info:
+                app.on_repair()
+                self.assertTrue(self._wait_async_done(tk_root, app))
+            info.assert_called_once()
+            self.assertFalse(app.busy)
+            self.assertEqual(str(app.check_btn.cget("state")), "normal")
+
+            app.on_check()
+            self.assertTrue(self._wait_async_done(tk_root, app))
+            self.assertIn("检查通过", app.status_banner_var.get())
+            self.assertEqual(str(app.repair_btn.cget("state")), "disabled")
+
+            # BackupRestoreDialog works even when selecting a single file (and handles empty backups cleanly)
+            dlg_empty = dialogs.BackupRestoreDialog(tk_root, str(empty_dir))
+            self.assertEqual(str(dlg_empty.restore_btn.cget("state")), "disabled")
+            self.assertIn("暂无历史备份", dlg_empty.empty_label_var.get())
+            dlg_empty.destroy()
+
+            dlg_file = dialogs.BackupRestoreDialog(tk_root, str(run_dir / "Summary.csv"))
+            self.assertEqual(len(dlg_file.backups), 1)
+            self.assertEqual(str(dlg_file.restore_btn.cget("state")), "normal")
+            dlg_file.destroy()
+        finally:
+            tk_root.destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

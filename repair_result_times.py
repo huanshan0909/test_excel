@@ -978,7 +978,16 @@ class RepairPlan:
             except OSError as exc:
                 self.error(path, None, str(exc))
         if not self.documents and not self.errors:
-            self.error(self.data_root, None, "未识别到含开始时间和执行耗时的分隔文本表格")
+            if self.file_count == 0:
+                self.error(self.data_root, None, "所选目录为空，未找到任何文件")
+            else:
+                self.error(
+                    self.data_root,
+                    None,
+                    "已扫描 {0} 个文件，未识别到含时间表头（开始时间 + 耗时/结束时间）的 CSV 或文本表格".format(
+                        self.file_count
+                    ),
+                )
         details = [path for path, doc in self.documents.items()
                    if doc.kind == "story" or not {"report", "story"}.intersection(doc.columns)]
         linked_summary_dirs = {
@@ -1629,6 +1638,8 @@ def print_report(plan, verbose=False):
 def list_backups(target_path):
     """Discover backup snapshots under target_path or its result/ parent."""
     root = Path(target_path).expanduser().resolve()
+    if root.is_file():
+        root = root.parent
     candidates = [root / BACKUP_DIR, root / "result" / BACKUP_DIR]
     backups = []
     seen = set()
