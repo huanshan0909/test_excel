@@ -41,30 +41,52 @@ def _format_seq_range(seqs):
 
 def format_duration_like(duration_us, template):
     """Format duration_us following the template style ('00:05.8', '0:00:18', or '5.8')."""
-    clean = (template or "").strip()
+    clean = core._normalize_time_text(template or "")
     parts = clean.split(":")
     whole_us = max(0, int(duration_us))
     if len(parts) == 2:
         frac_digits = core.fraction_digits(parts[1])
-        total_sec_dec = whole_us / core.SECOND_US
-        mins = int(total_sec_dec // 60)
-        secs = total_sec_dec - mins * 60
-        sec_width = len(parts[1].split(".")[0])
+        dec_sep = "," if "," in parts[1] and "." not in parts[1] else "."
+        scale = 10 ** (6 - frac_digits)
+        rounded_units = (whole_us + scale // 2) // scale
+        unit_per_min = 60 * (10 ** frac_digits)
+        mins, rem_units = divmod(rounded_units, unit_per_min)
+        sec_int, frac_val = divmod(rem_units, 10 ** frac_digits)
+        min_width = len(parts[0])
+        sec_width = len(re.split(r"[.,]", parts[1], maxsplit=1)[0])
         if frac_digits > 0:
-            fmt = "{{0:0{0}d}}:{{1:0{1}.{2}f}}".format(len(parts[0]), sec_width + 1 + frac_digits, frac_digits)
-            return fmt.format(mins, secs)
-        return "{{0:0{0}d}}:{{1:0{1}d}}".format(len(parts[0]), sec_width).format(mins, int(round(secs)))
+            return "{0}:{1}{2}{3}".format(
+                str(mins).zfill(min_width),
+                str(sec_int).zfill(sec_width),
+                dec_sep,
+                str(frac_val).zfill(frac_digits),
+            )
+        return "{0}:{1}".format(str(mins).zfill(min_width), str(sec_int).zfill(sec_width))
     if len(parts) == 3:
         frac_digits = core.fraction_digits(parts[2])
-        total_sec = whole_us // core.SECOND_US
-        hours, rem = divmod(total_sec, 3600)
-        mins, secs = divmod(rem, 60)
+        dec_sep = "," if "," in parts[2] and "." not in parts[2] else "."
+        scale = 10 ** (6 - frac_digits)
+        rounded_units = (whole_us + scale // 2) // scale
+        unit_per_sec = 10 ** frac_digits
+        total_sec, frac_val = divmod(rounded_units, unit_per_sec)
+        hours, rem_sec = divmod(total_sec, 3600)
+        mins, secs = divmod(rem_sec, 60)
+        hour_width = len(parts[0])
+        min_width = len(parts[1])
+        sec_width = len(re.split(r"[.,]", parts[2], maxsplit=1)[0])
         if frac_digits > 0:
-            secs_f = secs + (whole_us % core.SECOND_US) / core.SECOND_US
-            return "{0}:{1:02d}:{2:0{w}.{p}f}".format(
-                hours, mins, secs_f, w=2 + 1 + frac_digits, p=frac_digits
+            return "{0}:{1}:{2}{3}{4}".format(
+                str(hours).zfill(hour_width),
+                str(mins).zfill(min_width),
+                str(secs).zfill(sec_width),
+                dec_sep,
+                str(frac_val).zfill(frac_digits),
             )
-        return "{0}:{1:02d}:{2:02d}".format(hours, mins, secs)
+        return "{0}:{1}:{2}".format(
+            str(hours).zfill(hour_width),
+            str(mins).zfill(min_width),
+            str(secs).zfill(sec_width),
+        )
     return core.us_text(whole_us)
 
 
@@ -565,10 +587,12 @@ def _backup_single_file(plan, src_path):
 
 
 def _update_summary_story_counter(rows, header_row, cols):
-    """Sync 'Story/OK,X/Y' metadata counter with actual Summary data rows if present."""
+    """Sync 'Story/OK,X/Y' and 'Suite/OK,A/B' metadata counters with actual Summary data rows if present."""
     result_col = cols.get("result")
+    suite_col = cols.get("suite")
     total_cnt = 0
     ok_cnt = 0
+    suite_has_ng = {}
     for r_idx in range(header_row + 1, len(rows)):
         row = rows[r_idx]
         if not any(c.strip() for c in row):
@@ -584,14 +608,25 @@ def _update_summary_story_counter(rows, header_row, cols):
         res_val = row[result_col].strip().upper() if result_col is not None and result_col < len(row) else ""
         if res_val == "OK":
             ok_cnt += 1
+        if suite_col is not None and suite_col < len(row):
+            suite_val = row[suite_col].strip()
+            if suite_val:
+                is_fail = res_val in ("NG", "FAIL", "FAILED", "ERROR")
+                suite_has_ng[suite_val] = suite_has_ng.get(suite_val, False) or is_fail
+
+    suite_total = len(suite_has_ng)
+    suite_ok = sum(1 for failed in suite_has_ng.values() if not failed)
 
     for idx in range(header_row):
         row = rows[idx]
         for c_idx, cell in enumerate(row):
-            if cell.strip().casefold() == "story/ok" and c_idx + 1 < len(row):
+            label = cell.strip().casefold()
+            if label == "story/ok" and c_idx + 1 < len(row):
                 if re.fullmatch(r"\d+\s*/\s*\d+", row[c_idx + 1].strip()):
                     row[c_idx + 1] = "{0}/{1}".format(ok_cnt, total_cnt)
-                    return
+            elif label == "suite/ok" and c_idx + 1 < len(row) and suite_total > 0:
+                if re.fullmatch(r"\d+\s*/\s*\d+", row[c_idx + 1].strip()):
+                    row[c_idx + 1] = "{0}/{1}".format(suite_ok, suite_total)
 
 
 def insert_summary_rows_from_orphans(plan, orphan_items):

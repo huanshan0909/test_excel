@@ -20,7 +20,7 @@ import tempfile
 import unicodedata
 import uuid
 from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 
@@ -87,15 +87,37 @@ TOTAL_ROW_LABELS = {
     "total", "summary", "avg", "average", "min", "max",
     "合计", "总计", "汇总", "统计", "平均", "総計", "合計",
 }
+AMPM_PATTERN = r"AM|PM|上午|下午|午前|午後"
 TIMESTAMP_RE = re.compile(
-    r"^(?P<year>\d{4})(?P<sep>[/\-])(?P<month>\d{1,2})"
-    r"(?P=sep)(?P<day>\d{1,2})(?P<join>[_ T])"
-    r"(?P<hour>\d{1,2}):(?P<minute>\d{1,2}):(?P<second>\d{1,2})"
-    r"(?P<fraction>[.,]\d{1,6})?$"
+    r"^(?P<year>\d{4})(?P<sep>[/\-.])(?P<month>\d{1,2})"
+    r"(?P=sep)(?P<day>\d{1,2})(?P<join>[_T]|\s+)"
+    r"(?:(?P<pre_ampm>" + AMPM_PATTERN + r")(?P<pre_space>\s*))?"
+    r"(?P<hour>\d{1,2}):(?P<minute>\d{1,2})"
+    r"(?::(?P<second>\d{1,2})(?P<fraction>[.,]\d{1,9})?)?"
+    r"(?:(?P<post_space>\s*)(?P<post_ampm>" + AMPM_PATTERN + r"))?"
+    r"(?P<tz>Z|[+-]\d{2}:?\d{2})?$",
+    re.IGNORECASE,
+)
+CJK_TIMESTAMP_RE = re.compile(
+    r"^(?P<year>\d{4})年(?P<month>\d{1,2})月(?P<day>\d{1,2})日(?P<join>\s*)"
+    r"(?:(?P<pre_ampm>" + AMPM_PATTERN + r")(?P<pre_space>\s*))?"
+    r"(?:"
+    r"(?P<hour>\d{1,2}):(?P<minute>\d{1,2})(?::(?P<second>\d{1,2})(?P<fraction>[.,]\d{1,9})?)?"
+    r"|"
+    r"(?P<cjk_hour>\d{1,2})(?P<hour_unit>[时時])(?P<cjk_minute>\d{1,2})分"
+    r"(?:(?P<cjk_second>\d{1,2})(?P<cjk_fraction>[.,]\d{1,9})?秒)?"
+    r")"
+    r"(?:(?P<post_space>\s*)(?P<post_ampm>" + AMPM_PATTERN + r"))?$",
+    re.IGNORECASE,
 )
 SHORT_TIME_RE = re.compile(
     r"^(?:(?P<hour>\d{1,2}):)?(?P<minute>\d{1,2}):(?P<second>\d{1,2})"
-    r"(?P<fraction>[.,]\d{1,6})?$"
+    r"(?P<fraction>[.,]\d{1,9})?$"
+)
+DURATION_TOKEN_RE = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(milliseconds?|msecs?|ms|毫秒|ミリ秒|seconds?|secs?|s|秒|"
+    r"minutes?|mins?|m|分钟|分鐘|分|hours?|hrs?|h|小时|小時|時間|时|時|days?|d|天|日)",
+    re.IGNORECASE,
 )
 ALIASES = {
     "start": ("StartTime", "Start", "StartedAt", "BeginTime", "开始时间", "开始", "起始时间",
@@ -153,36 +175,125 @@ def columns_for(row):
 def find_header(rows):
     for index, row in enumerate(rows):
         columns, duplicates = columns_for(row)
-        if {"start", "duration"}.issubset(columns):
+        if {"start", "duration"}.issubset(columns) or {"start", "end"}.issubset(columns):
             kind = "summary" if "end" in columns and "step" not in columns else "story"
             return kind, index, columns, duplicates
     return "other", None, {}, set()
 
 
+def _normalize_time_text(text):
+    return unicodedata.normalize("NFKC", str(text).strip())
+
+
+def _fraction_to_us(fraction):
+    if not fraction:
+        return 0
+    digits = fraction[1:]
+    value = Decimal("0." + digits) * SECOND_US
+    return int(value.to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def _match_full_timestamp(text):
+    clean = _normalize_time_text(text)
+    match = TIMESTAMP_RE.fullmatch(clean)
+    if match:
+        fields = match.groupdict()
+        if fields["pre_ampm"] and fields["post_ampm"]:
+            return None, None
+        return "std", fields
+    cjk_match = CJK_TIMESTAMP_RE.fullmatch(clean)
+    if cjk_match:
+        fields = cjk_match.groupdict()
+        if fields["pre_ampm"] and fields["post_ampm"]:
+            return None, None
+        return "cjk", fields
+    return None, None
+
+
+def is_full_timestamp(text):
+    return _match_full_timestamp(text)[0] is not None
+
+
+def is_short_time(text):
+    return SHORT_TIME_RE.fullmatch(_normalize_time_text(text)) is not None
+
+
+def _ampm_pair(token):
+    lower = token.casefold()
+    if lower in ("am", "pm"):
+        return ("AM", "PM") if token.isupper() else ("am", "pm")
+    if token in ("上午", "下午"):
+        return ("上午", "下午")
+    if token in ("午前", "午後"):
+        return ("午前", "午後")
+    return ("AM", "PM")
+
+
+def _apply_ampm(hour, ampm_token):
+    if not ampm_token:
+        return hour
+    is_pm = ampm_token.casefold() in ("pm", "下午", "午後")
+    if is_pm:
+        return hour + 12 if hour < 12 else hour
+    return 0 if hour == 12 else hour
+
+
 def seconds_to_us(text):
     try:
-        value = Decimal(str(text).strip().replace(",", "."))
-        microseconds = value * SECOND_US
+        value = Decimal(_normalize_time_text(text).replace(",", "."))
         if not value.is_finite() or value < 0:
             raise RepairError("时间必须是有限的非负数：{0!r}".format(text))
-        if microseconds != microseconds.to_integral_value():
-            raise RepairError("不支持超过 6 位的小数秒：{0!r}".format(text))
+        microseconds = (value * SECOND_US).to_integral_value(rounding=ROUND_HALF_UP)
         return int(microseconds)
     except (InvalidOperation, ValueError, OverflowError):
         raise RepairError("无法识别秒数：{0!r}".format(text))
 
 
+def _parse_compound_duration(value):
+    matches = list(DURATION_TOKEN_RE.finditer(value))
+    if not matches:
+        return None
+    cursor = 0
+    for match in matches:
+        gap = value[cursor:match.start()]
+        if re.sub(r"[\s,]+", "", gap):
+            return None
+        cursor = match.end()
+    if re.sub(r"[\s,]+", "", value[cursor:]):
+        return None
+    total_us = Decimal(0)
+    for match in matches:
+        num = Decimal(match.group(1).replace(",", "."))
+        unit = match.group(2).casefold()
+        if unit in ("ms", "msec", "msecs", "millisecond", "milliseconds", "毫秒", "ミリ秒"):
+            scale = Decimal(1000)
+        elif unit in ("s", "sec", "secs", "second", "seconds", "秒"):
+            scale = Decimal(SECOND_US)
+        elif unit in ("m", "min", "mins", "minute", "minutes", "分", "分钟", "分鐘"):
+            scale = Decimal(60 * SECOND_US)
+        elif unit in ("h", "hr", "hrs", "hour", "hours", "时", "時", "小时", "小時", "時間"):
+            scale = Decimal(3600 * SECOND_US)
+        else:
+            scale = Decimal(DAY_US)
+        total_us += num * scale
+    return int(total_us.to_integral_value(rounding=ROUND_HALF_UP))
+
+
 def parse_duration(text, skipped=False):
-    value = text.strip()
+    value = _normalize_time_text(text)
     if value.casefold() in EMPTY_VALUES:
         if skipped:
             return 0
         raise RepairError("执行耗时为空或缺失：{0!r}".format(text))
-    value = re.sub(r"\s*(?:s|sec|secs|seconds|秒)$", "", value, flags=re.IGNORECASE)
     days = 0
     day_match = re.fullmatch(r"(\d+)\s+days?,?\s+(.+)", value, re.IGNORECASE)
     if day_match:
         days, value = int(day_match.group(1)), day_match.group(2)
+    else:
+        compound = _parse_compound_duration(value)
+        if compound is not None:
+            return compound
+    value = re.sub(r"\s*(?:s|sec|secs|seconds|秒)$", "", value, flags=re.IGNORECASE)
     parts = value.split(":")
     if len(parts) == 1 and days == 0:
         return seconds_to_us(value)
@@ -221,31 +332,42 @@ def add_us(value, duration):
 
 
 def parse_timestamp(text, date_hint=None):
-    text_clean = text.strip()
-    match = TIMESTAMP_RE.fullmatch(text_clean)
-    if match:
-        fields = match.groupdict()
-        fraction = fields["fraction"]
-        microsecond = int(fraction[1:].ljust(6, "0")) if fraction else 0
+    kind, fields = _match_full_timestamp(text)
+    if kind is not None:
+        is_cjk_time = kind == "cjk" and fields.get("cjk_hour") is not None
+        hour_str = fields["cjk_hour"] if is_cjk_time else fields["hour"]
+        minute_str = fields["cjk_minute"] if is_cjk_time else fields["minute"]
+        second_str = fields["cjk_second"] if is_cjk_time else fields["second"]
+        fraction = fields["cjk_fraction"] if is_cjk_time else fields["fraction"]
+        ampm = fields["pre_ampm"] or fields["post_ampm"]
+        hour = _apply_ampm(int(hour_str), ampm)
+        minute = int(minute_str)
+        second = int(second_str) if second_str is not None else 0
+        microsecond = _fraction_to_us(fraction)
         try:
-            return datetime(
-                int(fields["year"]), int(fields["month"]), int(fields["day"]),
-                int(fields["hour"]), int(fields["minute"]), int(fields["second"]),
-                microsecond,
-            )
+            if hour == 24 and minute == 0 and second == 0 and microsecond == 0 and not ampm:
+                return datetime(int(fields["year"]), int(fields["month"]), int(fields["day"])) + timedelta(days=1)
+            base = datetime(int(fields["year"]), int(fields["month"]), int(fields["day"]), hour, minute, second)
+            return add_us(base, microsecond) if microsecond else base
         except ValueError as exc:
             raise RepairError("无效的日期时间 {0!r}：{1}".format(text, exc))
 
+    text_clean = _normalize_time_text(text)
     short_match = SHORT_TIME_RE.fullmatch(text_clean)
     if short_match and date_hint is not None:
         fields = short_match.groupdict()
-        fraction = fields["fraction"]
-        microsecond = int(fraction[1:].ljust(6, "0")) if fraction else 0
+        microsecond = _fraction_to_us(fields["fraction"])
         has_hour = fields["hour"] is not None
+        hour = int(fields["hour"]) if has_hour else date_hint.hour
+        minute = int(fields["minute"])
+        second = int(fields["second"])
         try:
-            clock = date_hint.replace(hour=int(fields["hour"]) if has_hour else date_hint.hour,
-                                      minute=int(fields["minute"]), second=int(fields["second"]),
-                                      microsecond=microsecond)
+            if has_hour and hour == 24 and minute == 0 and second == 0 and microsecond == 0:
+                clock = date_hint.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            else:
+                clock = date_hint.replace(hour=hour, minute=minute, second=second, microsecond=0)
+                if microsecond:
+                    clock = add_us(clock, microsecond)
             period = DAY_US if has_hour else 3600 * SECOND_US
             offset = delta_us(clock - date_hint)
             if offset > period // 2:
@@ -261,8 +383,19 @@ def parse_timestamp(text, date_hint=None):
     )
 
 
+def _format_fraction(microsecond, old_fraction):
+    needed = len(str(microsecond).zfill(6).rstrip("0")) if microsecond else 0
+    precision = max(len(old_fraction) - 1 if old_fraction else 0, needed)
+    if not precision:
+        return ""
+    sep = old_fraction[0] if old_fraction else "."
+    return sep + str(microsecond).zfill(6).ljust(precision, "0")[:precision]
+
+
 def format_timestamp(value, template, fallback="2026/01/01_00:00:00"):
-    clean_template = template.strip()
+    leading = template[:len(template) - len(template.lstrip())]
+    trailing = template[len(template.rstrip()):]
+    clean_template = _normalize_time_text(template)
     short_match = SHORT_TIME_RE.fullmatch(clean_template)
     if short_match:
         fields = short_match.groupdict()
@@ -277,39 +410,71 @@ def format_timestamp(value, template, fallback="2026/01/01_00:00:00"):
                 str(value.minute).zfill(len(fields["minute"])),
                 str(value.second).zfill(len(fields["second"])),
             )
-        old_fraction = fields["fraction"]
-        needed = len(str(value.microsecond).zfill(6).rstrip("0")) if value.microsecond else 0
-        precision = max(len(old_fraction) - 1 if old_fraction else 0, needed)
-        if precision:
-            result += (old_fraction[0] if old_fraction else ".")
-            result += str(value.microsecond).zfill(6)[:precision]
-        leading = template[:len(template) - len(template.lstrip())]
-        trailing = template[len(template.rstrip()):]
+        result += _format_fraction(value.microsecond, fields["fraction"])
         return leading + result + trailing
 
-    match = TIMESTAMP_RE.fullmatch(clean_template)
-    if match is None:
-        clean_template = fallback
-        match = TIMESTAMP_RE.fullmatch(clean_template.strip())
-    if match is None:
+    kind, fields = _match_full_timestamp(template)
+    if kind is None:
+        kind, fields = _match_full_timestamp(fallback)
+    if kind is None:
         raise RepairError("没有可用于输出的完整日期时间格式")
-    fields = match.groupdict()
-    result = "{0}{1}{2}{1}{3}{4}{5}:{6}:{7}".format(
-        str(value.year).zfill(len(fields["year"])), fields["sep"],
-        str(value.month).zfill(len(fields["month"])),
-        str(value.day).zfill(len(fields["day"])), fields["join"],
-        str(value.hour).zfill(len(fields["hour"])),
-        str(value.minute).zfill(len(fields["minute"])),
-        str(value.second).zfill(len(fields["second"])),
-    )
-    old_fraction = fields["fraction"]
-    needed = len(str(value.microsecond).zfill(6).rstrip("0")) if value.microsecond else 0
-    precision = max(len(old_fraction) - 1 if old_fraction else 0, needed)
-    if precision:
-        result += (old_fraction[0] if old_fraction else ".")
-        result += str(value.microsecond).zfill(6)[:precision]
-    leading = template[:len(template) - len(template.lstrip())]
-    trailing = template[len(template.rstrip()):]
+
+    is_cjk_time = kind == "cjk" and fields.get("cjk_hour") is not None
+    hour_tpl = fields["cjk_hour"] if is_cjk_time else fields["hour"]
+    minute_tpl = fields["cjk_minute"] if is_cjk_time else fields["minute"]
+    second_tpl = fields["cjk_second"] if is_cjk_time else fields["second"]
+    old_fraction = fields["cjk_fraction"] if is_cjk_time else fields["fraction"]
+    ampm_token = fields["pre_ampm"] or fields["post_ampm"]
+
+    display_hour = value.hour
+    rendered_ampm = ""
+    if ampm_token:
+        am_lbl, pm_lbl = _ampm_pair(ampm_token)
+        rendered_ampm = pm_lbl if value.hour >= 12 else am_lbl
+        if int(hour_tpl) == 0:
+            display_hour = value.hour % 12
+        else:
+            display_hour = value.hour % 12 or 12
+
+    if kind == "cjk":
+        date_part = "{0}年{1}月{2}日".format(
+            str(value.year).zfill(len(fields["year"])),
+            str(value.month).zfill(len(fields["month"])),
+            str(value.day).zfill(len(fields["day"])),
+        )
+    else:
+        date_part = "{0}{1}{2}{1}{3}".format(
+            str(value.year).zfill(len(fields["year"])),
+            fields["sep"],
+            str(value.month).zfill(len(fields["month"])),
+            str(value.day).zfill(len(fields["day"])),
+        )
+
+    include_seconds = second_tpl is not None or value.second != 0 or value.microsecond != 0
+    sec_width = len(second_tpl) if second_tpl is not None else 2
+    frac_text = _format_fraction(value.microsecond, old_fraction)
+    if is_cjk_time:
+        time_part = "{0}{1}{2}分".format(
+            str(display_hour).zfill(len(hour_tpl)),
+            fields["hour_unit"],
+            str(value.minute).zfill(len(minute_tpl)),
+        )
+        if include_seconds:
+            time_part += "{0}{1}秒".format(str(value.second).zfill(sec_width), frac_text)
+    else:
+        time_part = "{0}:{1}".format(
+            str(display_hour).zfill(len(hour_tpl)),
+            str(value.minute).zfill(len(minute_tpl)),
+        )
+        if include_seconds:
+            time_part += ":{0}{1}".format(str(value.second).zfill(sec_width), frac_text)
+
+    if fields["pre_ampm"]:
+        time_part = rendered_ampm + (fields["pre_space"] or "") + time_part
+    elif fields["post_ampm"]:
+        time_part = time_part + (fields["post_space"] or "") + rendered_ampm
+    tz = fields.get("tz") or ""
+    result = date_part + (fields["join"] or "") + time_part + tz
     return leading + result + trailing
 
 
@@ -451,7 +616,7 @@ def looks_like_table(path, encoding):
         for codec, bom in encoding_candidates(prefix, encoding):
             stream.seek(len(bom))
             decoder = codecs.getincrementaldecoder(codec)()
-            missing = {"start", "duration"}
+            found_roles = set()
             tail = ""
             try:
                 for block in iter(lambda: stream.read(65536), b""):
@@ -459,9 +624,12 @@ def looks_like_table(path, encoding):
                     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", sample):
                         break
                     compact = tail + normal_header(sample)
-                    missing = {role for role in missing if not any(
-                        normal_header(alias) in compact for alias in ALIASES[role])}
-                    if not missing:
+                    for role in ("start", "duration", "end"):
+                        if role not in found_roles and any(
+                            normal_header(alias) in compact for alias in ALIASES[role]
+                        ):
+                            found_roles.add(role)
+                    if "start" in found_roles and ("duration" in found_roles or "end" in found_roles):
                         return True
                     tail = compact[-32:]
             except UnicodeError:
@@ -675,8 +843,13 @@ class ResultIndex:
 
 
 def fraction_digits(text):
-    match = re.search(r"[.,](\d{1,6})$", text.strip())
-    return len(match.group(1)) if match else 0
+    clean = _normalize_time_text(text)
+    match = re.search(
+        r"[.,](\d{1,9})(?:\s*(?:" + AMPM_PATTERN + r"))?(?:Z|[+-]\d{2}:?\d{2})?(?:秒)?$",
+        clean,
+        re.IGNORECASE,
+    )
+    return min(len(match.group(1)), 6) if match else 0
 
 
 def unit_us(texts):
@@ -693,8 +866,7 @@ def floor_time(value, unit):
 def render_time(value, *templates):
     """Write a time in the notation of the first usable template cell."""
     for template in templates:
-        clean = (template or "").strip()
-        if TIMESTAMP_RE.fullmatch(clean) or SHORT_TIME_RE.fullmatch(clean):
+        if template and (is_full_timestamp(template) or is_short_time(template)):
             return format_timestamp(value, template)
     return value.strftime("%Y/%m/%d_%H:%M:%S")
 
@@ -861,7 +1033,7 @@ class RepairPlan:
             hint = datetime(2000, 1, 2, 12)
             for row in rows:
                 dated = [document.value(row, role) for role in ("start", "end")
-                         if TIMESTAMP_RE.fullmatch(document.value(row, role).strip())]
+                         if is_full_timestamp(document.value(row, role))]
                 try:
                     if dated:
                         hint = parse_timestamp(dated[0])
@@ -998,20 +1170,25 @@ class RepairPlan:
 
     def write_story(self, detail, steps, gaps, base):
         current = base
+        step_times = []
         for index, step in enumerate(steps):
             if index:
                 current = add_us(current, gaps[index - 1])
-            detail.set_time(step["row"], "start", render_time(current, step["start_text"]))
-            end = add_us(current, step["duration"])
+            step_start = current
+            detail.set_time(step["row"], "start", render_time(step_start, step["start_text"]))
+            end = add_us(step_start, step["duration"])
             if "end" in detail.columns:
                 if step["end"] is not None:
-                    new_end = add_us(step["end"], delta_us(current - step["start"]))
+                    new_end = add_us(step["end"], delta_us(step_start - step["start"]))
                 else:
                     new_end = end
                 detail.set_time(step["row"], "end",
                                 render_time(new_end, step["end_text"], step["start_text"]))
+                step_times.append((step_start, new_end))
+            else:
+                step_times.append((step_start, end))
             current = end
-        return current
+        return current, step_times
 
     def plan_table(self, document, link=False):
         """Plan one table. With link=True each row also moves its step detail file."""
@@ -1052,6 +1229,7 @@ class RepairPlan:
                 story_span = sum(step["duration"] for step in story[1]) + sum(gaps)
 
             # ExecutionTime is never written. When unreadable it is only inferred for arithmetic.
+            has_duration_col = "duration" in document.columns
             if duration is None:
                 if has_end and old_start is not None and old_end is not None and old_end >= old_start:
                     duration = delta_us(old_end - old_start)
@@ -1062,7 +1240,7 @@ class RepairPlan:
                 else:
                     self.warn("row_skipped", document.path, row, "执行耗时无法识别且无法推算，本行保持原样")
                     continue
-                if not (record["blank_duration"] and record["skipped"]):
+                if has_duration_col and not (record["blank_duration"] and record["skipped"]):
                     self.event("duration_inferred", document.path, row,
                                "执行耗时为空或无法识别，按 {0} 秒参与计算，单元格不变".format(us_text(duration)))
 
@@ -1073,7 +1251,7 @@ class RepairPlan:
                 elif old_end is not None:
                     old_start = add_us(old_end, -duration)
                     self.event("invalid_start", document.path, row, "开始时间无效，按结束时间减执行耗时推算")
-                elif story and TIMESTAMP_RE.fullmatch(story[1][0]["start_text"].strip()):
+                elif story and is_full_timestamp(story[1][0]["start_text"]):
                     old_start = floor_time(story[1][0]["start"], unit)
                     self.event("invalid_start", document.path, row, "开始时间无效，按明细首个步骤推算")
                 else:
@@ -1091,6 +1269,7 @@ class RepairPlan:
                 new_start = add_us(prior["new_end"], gap)
 
             story_end = None
+            story_step_times = []
             fitted = True
             if story:
                 detail, steps = story
@@ -1109,7 +1288,7 @@ class RepairPlan:
                         bump = -(-overlap // unit) * unit
                         new_start, base = add_us(new_start, bump), add_us(base, bump)
                 gaps, fitted = self.reconcile(detail, steps, gaps, duration, slack, story_unit)
-                story_end = self.write_story(detail, steps, gaps, base)
+                story_end, story_step_times = self.write_story(detail, steps, gaps, base)
 
             shifted = add_us(old_end, delta_us(new_start - old_start)) if consistent else None
             if self.options.exact:
@@ -1160,6 +1339,7 @@ class RepairPlan:
                     s_end_col = detail.columns.get("end")
                     s_end_new = detail.changes.get((s_row, s_end_col), step["end_text"]) if s_end_col is not None else ""
                     s_prev = steps[s_idx - 1] if s_idx > 0 else None
+                    s_new_start, s_new_end = story_step_times[s_idx] if s_idx < len(story_step_times) else (None, None)
                     self.row_details[(str(detail.path), s_row + 1)] = {
                         "kind": "story",
                         "chain": chain,
@@ -1175,8 +1355,8 @@ class RepairPlan:
                         "new_end_text": s_end_new.strip(),
                         "old_start_dt": step["start"],
                         "old_end_dt": step["end"],
-                        "new_start_dt": None,
-                        "new_end_dt": None,
+                        "new_start_dt": s_new_start,
+                        "new_end_dt": s_new_end,
                         "prev_row": s_prev["row"] + 1 if s_prev else None,
                         "prev_old_end_text": (s_prev["end_text"] or s_prev["start_text"]).strip() if s_prev else "",
                         "summary_path": str(document.path),

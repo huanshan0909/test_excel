@@ -127,6 +127,7 @@ python repair_result_times.py "D:\Project\test_excel" --apply --report "D:\repai
 | 场景 | 处理方式 |
 | :--- | :--- |
 | 扩展名与分隔符 | 支持 `.csv`、`.txt`、`.log`、`.dat`、`.tsv` 等，自动识别 `,` / `\t` / `;` / `\|` |
+| 时间与耗时格式容错 | 兼容 `/ - .` 日期分隔、多空格、Excel 省略秒位、12 小时制（`AM/PM`、`上午/下午`、`午前/午後`）、中日文日期（`2026年11月13日 00時46分58秒`）、ISO 8601 时区后缀、全角字符、`24:00:00`、超 6 位小数秒、毫秒及复合耗时单位（`500ms`、`1分23.5秒` 等），并兼容仅有起止时间（无耗时列）的表格 |
 | 编码与换行 | 自动识别并原样写回 UTF-8（含/不含 BOM）、GBK/GB18030、Shift-JIS（`cp932`）、UTF-16 及 `\r\n` / `\n` |
 | 元数据前导行与尾行 | 自动定位表头行与列名（中/英/日常见表头），自动跳过 `Total` / `合計` 等统计尾行 |
 | 明细关联定位 | 依次按相对路径、去设备名前缀路径、`Scenario/Suite/Story`、文件名与摊平文件名（`套件__用例.txt`）匹配 |
@@ -180,11 +181,12 @@ python repair_result_times.py "D:\Project\test_excel" --apply --report "D:\repai
 
 ## 测试说明
 
-项目内置 33 项自动化单元测试，覆盖核心修复、GUI 工作台与 Suite 双向同步场景：
+项目内置 41 项自动化单元测试，覆盖核心修复、时间/耗时格式容错、GUI 工作台与 Suite 双向同步场景：
 
 * `tests/test_repair.py`（23 项）：利用 `result/`（29 个 Suite、248 份明细、1202 条步骤）与测试基准汇总表 `tests/fixtures/Summary.csv`（若根目录存在 `Summary.csv` 则优先使用之），制造时间倒流、长等待、跨午夜、首尾脱节、耗时冲突、编码/分隔符变化、摊平目录、缺表与回滚等故障并验证逐字节无损还原。
 * `tests/test_gui.py`（4 项）：验证 `No.A`/`No.B` 多目录隔离、`Total` 尾行保护、仅修倒序保留长等待、备份还原、筛选器与 `result/` 边界确认弹窗。
 * `tests/test_suite_sync.py`（6 项）：验证连续 Suite 自动生成明细 CSV（含整秒截断偏移对齐）、Summary 断号提示、多目录归属推断、中间与末尾缺行回填 `Summary.csv`、同序号名称不一致双模式修复、孤立文件隔离，以及工作台时间对照文本与 Suite 页签交互。
+* `tests/test_tolerance.py`（8 项）：验证多样式日期时间与复合/毫秒耗时格式容错、仅含起止时间列兼容、关联 Story 内存闭环复检、耗时格式化进位与 `Suite/OK` 同步。
 
 运行全部测试：
 

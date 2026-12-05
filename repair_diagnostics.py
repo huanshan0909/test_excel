@@ -464,10 +464,12 @@ def verify_planned_result(plan):
     remaining_reversals = 0
     chains = _build_chain_index(plan)
     for (_file_path, _chain), entries in chains.items():
+        is_story = bool(entries) and entries[0][1].get("kind") == "story"
+        jitter = core.unit_us([d.get("old_start_text", "") for _, d in entries]) if is_story else 0
         for idx in range(1, len(entries)):
             prev_end = entries[idx - 1][1].get("new_end_dt")
             curr_start = entries[idx][1].get("new_start_dt")
-            if prev_end is not None and curr_start is not None and curr_start < prev_end:
+            if prev_end is not None and curr_start is not None and core.delta_us(curr_start - prev_end) < -jitter:
                 remaining_reversals += 1
     return {
         "ok": remaining_reversals == 0,
