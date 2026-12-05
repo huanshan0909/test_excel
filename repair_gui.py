@@ -151,8 +151,8 @@ class TimeRepairApp:
     def __init__(self, root):
         self.root = root
         self.root.title(APP_TITLE)
-        self.root.geometry("1220x820")
-        self.root.minsize(1020, 680)
+        self.root.geometry("1280x820")
+        self.root.minsize(1060, 680)
 
         self.prefs = load_preferences()
         raw_recent = self.prefs.get("recent_folders")
@@ -831,7 +831,7 @@ class TimeRepairApp:
         for iid in tree.get_children():
             tree.delete(iid)
 
-    def _on_check_done(self, plan, report, items, grouped, summary, target):
+    def _on_check_done(self, plan, report, items, grouped, summary, target, suppress_empty_alert=False):
         self.plan = plan
         self.last_report = report
         self.all_items = items
@@ -908,7 +908,7 @@ class TimeRepairApp:
             )
         )
         self._set_busy(False, "检查完成：{0}".format(summary["post_check"]["message"]))
-        if summary["errors"] > 0 and inv["csv_files"] == 0:
+        if not suppress_empty_alert and summary["errors"] > 0 and inv["csv_files"] == 0:
             first_msg = report["errors"][0]["message"] if report["errors"] else "未找到可检查的 CSV 或文本表格。"
             messagebox.showwarning(
                 APP_TITLE,
@@ -1567,35 +1567,100 @@ class TimeRepairApp:
             return
 
         plan = self.plan
-        self._set_busy(True, "正在备份原文件并原子写入修复...")
+        target = self._target_path()
+        allow_parent = self.last_allow_parent
+        try:
+            recheck_options = self._build_options()
+        except core.RepairError:
+            recheck_options = plan.options
+        self._set_busy(True, "正在备份原文件、写入修复并自动复检...")
         self._log("开始执行修复：计划修改 {0} 个文件 / {1} 个单元格...".format(files_count, cells_count))
 
         def worker():
             try:
                 plan.apply()
-                report = plan.report()
-                self._ui_queue.put(("repair_done", (plan, report)))
+                applied_report = plan.report()
+                recheck_plan = core.build_plan(target, recheck_options, allow_parent_summary=allow_parent)
+                missing_notice = (
+                    recheck_plan.single_file is None
+                    and len(recheck_plan.summary_paths) == 0
+                    and not recheck_plan.options.time_only
+                    and not recheck_plan.errors
+                )
+                recheck_report, recheck_items, recheck_grouped, recheck_summary = diag.build_diagnostics(
+                    recheck_plan, missing_summary_notice=missing_notice
+                )
+                self._ui_queue.put((
+                    "repair_done",
+                    (
+                        plan,
+                        applied_report,
+                        recheck_plan,
+                        recheck_report,
+                        recheck_items,
+                        recheck_grouped,
+                        recheck_summary,
+                        target,
+                    ),
+                ))
             except Exception as exc:
                 self._ui_queue.put(("repair_failed", exc))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_repair_done(self, plan, report):
-        self.last_report = report
-        self.last_backup_dir = str(plan.backup_path) if plan.backup_path else None
-        backup_text = str(plan.backup_path) if plan.backup_path else "-"
-        self.status_banner_var.set(
-            "修复完成：已更新 {0} 个文件共 {1} 个时间单元格；备份已保存，可通过“历史备份 / 一键还原”随时撤销。".format(
-                len(report["changed_files"]), len(report["changes"])
-            )
+    def _on_repair_done(
+        self,
+        applied_plan,
+        applied_report,
+        recheck_plan,
+        recheck_report,
+        recheck_items,
+        recheck_grouped,
+        recheck_summary,
+        target,
+    ):
+        self.last_backup_dir = str(applied_plan.backup_path) if applied_plan.backup_path else None
+        backup_text = str(applied_plan.backup_path) if applied_plan.backup_path else "-"
+        changed_files = len(applied_report["changed_files"])
+        changed_cells = len(applied_report["changes"])
+        self._log("修复完成：已更新 {0} 个文件 / {1} 个单元格，备份目录：{2}".format(changed_files, changed_cells, backup_text))
+
+        # Immediately refresh the workbench with post-repair verification results so fixed issues disappear.
+        self._on_check_done(
+            recheck_plan,
+            recheck_report,
+            recheck_items,
+            recheck_grouped,
+            recheck_summary,
+            target,
+            suppress_empty_alert=True,
         )
-        self.banner_label.configure(foreground="#1B5E20")
-        self._log("修复完成，备份目录：{0}".format(backup_text))
-        self._set_busy(False, "修复完成（可点击“开始检查”复核，或通过“历史备份 / 一键还原”撤销）")
+
+        rem_items = len(recheck_items)
+        rem_suite = (recheck_summary.get("suite_summary") or {}).get("issue_suites", 0)
+        if rem_items == 0 and rem_suite == 0 and recheck_summary["changed_cells"] == 0:
+            self.status_banner_var.set(
+                "修复完成（已更新 {0} 文件 / {1} 格，已备份）→ 复检通过：所有时间问题已清零。".format(
+                    changed_files, changed_cells
+                )
+            )
+            self.banner_label.configure(foreground="#1B5E20")
+            extra_done = "自动复检通过：未发现剩余时间异常。"
+        else:
+            suite_txt = "、Suite 异常 {0} 处".format(rem_suite) if rem_suite else ""
+            self.status_banner_var.set(
+                "修复完成（已更新 {0} 文件 / {1} 格，已备份）→ 复检剩余 {2} 项提示/保留项{3}。".format(
+                    changed_files, changed_cells, rem_items, suite_txt
+                )
+            )
+            self.banner_label.configure(foreground="#1B5E20" if recheck_summary["errors"] == 0 else "#B00020")
+            extra_done = "自动复检后剩余 {0} 项提示/保留项{1}（已刷新列表）。".format(rem_items, suite_txt)
+
+        self.footer_var.set("修复完成并已自动复检（可通过“备份/还原”随时撤销）")
         messagebox.showinfo(
             APP_TITLE,
-            "修复已完成！\n\n已修改 {0} 个文件（{1} 个时间单元格）。\n备份位置：\n{2}".format(
-                len(report["changed_files"]), len(report["changes"]), backup_text
+            "修复已完成！\n\n已修改 {0} 个文件（{1} 个时间单元格）。\n{2}\n备份位置：\n{3}".format(
+                changed_files, changed_cells, extra_done, backup_text
             ),
         )
 

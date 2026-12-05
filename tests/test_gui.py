@@ -308,24 +308,24 @@ class WorkbenchGuiTests(unittest.TestCase):
             self.assertEqual(len(app.issues_tree.get_children()), 0)
             self.assertEqual(len(app.change_files_tree.get_children()), 0)
 
-            # Switch back using Windows "Copy as path" quoted string, async check, async repair, and re-check clean
+            # Switch back using Windows "Copy as path" quoted string, async check, async repair -> auto-recheck clears list!
             app.folder_var.set('"{0}"'.format(run_dir))
             app.on_check()
             self.assertTrue(self._wait_async_done(tk_root, app))
             self.assertEqual(app.folder_var.get(), str(run_dir))
+            self.assertGreater(len(app.issues_tree.get_children()), 0)
             with mock.patch.object(repair_gui.messagebox, "askyesno", return_value=True), \
                  mock.patch.object(repair_gui.messagebox, "showinfo") as info:
                 app.on_repair()
                 self.assertTrue(self._wait_async_done(tk_root, app))
             info.assert_called_once()
             self.assertFalse(app.busy)
+            self.assertEqual(len(app.issues_tree.get_children()), 0)
+            self.assertEqual(len(app.change_files_tree.get_children()), 0)
+            self.assertIn("复检通过", app.status_banner_var.get())
             self.assertEqual(str(app.check_btn.cget("state")), "normal")
-            self.assertEqual(str(app.toggle_item_btn.cget("state")), "disabled")
-
-            app.on_check()
-            self.assertTrue(self._wait_async_done(tk_root, app))
-            self.assertIn("检查通过", app.status_banner_var.get())
             self.assertEqual(str(app.repair_btn.cget("state")), "disabled")
+            self.assertEqual(str(app.toggle_item_btn.cget("state")), "disabled")
 
             # BackupRestoreDialog works even when selecting a single file (and handles empty backups cleanly)
             dlg_empty = dialogs.BackupRestoreDialog(tk_root, str(empty_dir))
