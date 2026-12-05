@@ -22,10 +22,13 @@ def open_in_explorer(file_path):
         messagebox.showinfo("提示", "路径不存在：\n{0}".format(file_path))
         return
     if sys.platform == "win32":
-        if path.is_file():
-            subprocess.Popen(["explorer", "/select,", str(path)])
-        else:
-            os.startfile(str(target))
+        try:
+            if path.is_file():
+                subprocess.Popen(["explorer", "/select,", str(path)])
+            else:
+                os.startfile(str(target))
+        except OSError as exc:
+            messagebox.showerror("无法打开文件夹", "打开目录失败：\n{0}\n\n原因：{1}".format(target, exc))
     else:
         messagebox.showinfo("文件位置", str(target))
 
@@ -37,7 +40,10 @@ def open_with_default_app(file_path):
         messagebox.showinfo("提示", "文件不存在：\n{0}".format(file_path))
         return
     if sys.platform == "win32":
-        os.startfile(str(path))
+        try:
+            os.startfile(str(path))
+        except OSError as exc:
+            messagebox.showerror("无法打开文件", "系统没有关联程序打开此文件，或文件无法访问：\n{0}\n\n原因：{1}".format(path, exc))
     else:
         messagebox.showinfo("文件路径", str(path))
 

@@ -167,6 +167,50 @@ class EngineAndSuiteSyncBugfixTests(unittest.TestCase):
         self.assertEqual(rows[0][1], "1/2")
         self.assertEqual(rows[0][3], "1/3")
 
+    def test_huge_duration_overflow_skips_row_instead_of_crashing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = Path(tmp) / "overflow.csv"
+            csv_path.write_bytes(
+                (
+                    "StartTime,CompletedTime,ExecutionTime\r\n"
+                    "2026/11/13_00:00:00,2026/11/13_00:00:10,9999999999999\r\n"
+                    "2026/11/13_00:00:10,2026/11/13_00:00:20,10\r\n"
+                ).encode("utf-8")
+            )
+            plan = core.build_plan(str(csv_path), core.Options())
+            self.assertEqual(plan.errors, [])
+            self.assertIn("row_skipped", [w["code"] for w in plan.warnings()])
+
+    def test_multiple_name_mismatches_in_same_summary_do_not_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sdir = root / "result" / "Scen" / "01_Suite"
+            sdir.mkdir(parents=True)
+            for fn in ("01_RealA.csv", "02_RealB.csv"):
+                (sdir / fn).write_bytes(
+                    b"Step,Result,StartTime,ExecutionTime\r\n1,OK,10:00.0,00:05.0\r\n"
+                )
+            summary_path = root / "Summary.csv"
+            summary_path.write_bytes(
+                (
+                    "Result,DeviceName,Scenario,Suite,Story,ExecutionTime,StartTime,CompletedTime,Report\r\n"
+                    "OK,Dev,Scen,01_Suite,01_OldA,0:00:05,2026/11/13_00:10:00,2026/11/13_00:10:05,.\\Dev\\Scen\\01_Suite\\01_OldA.csv\r\n"
+                    "OK,Dev,Scen,01_Suite,02_OldB,0:00:05,2026/11/13_00:10:05,2026/11/13_00:10:10,.\\Dev\\Scen\\01_Suite\\02_OldB.csv\r\n"
+                ).encode("utf-8")
+            )
+            plan = core.build_plan(str(root), core.Options())
+            sa = suite_sync.analyze_suites(plan)
+            mms = sa["suites"][0]["name_mismatches"]
+            self.assertEqual(len(mms), 2)
+            updated, backups = suite_sync.resolve_name_mismatches(plan, mms, mode="update_summary")
+            self.assertEqual(len(updated), 1)
+            self.assertEqual(len(backups), 1)
+            text = summary_path.read_text(encoding="utf-8")
+            self.assertIn("01_RealA", text)
+            self.assertIn("02_RealB", text)
+            self.assertNotIn("01_OldA", text)
+            self.assertNotIn("02_OldB", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -155,7 +155,8 @@ class TimeRepairApp:
         self.root.minsize(1020, 680)
 
         self.prefs = load_preferences()
-        self.recent_folders = list(self.prefs.get("recent_folders") or [])
+        raw_recent = self.prefs.get("recent_folders")
+        self.recent_folders = [str(p) for p in raw_recent if isinstance(p, str) and p.strip()] if isinstance(raw_recent, list) else []
         self.plan = None
         self.last_report = None
         self.all_items = []
@@ -174,13 +175,17 @@ class TimeRepairApp:
         self._advanced_visible = False
         self._sort_reverse = {}
 
-        initial_target = self.prefs.get("last_target") or default_target_dir()
+        saved_target = self.prefs.get("last_target") if isinstance(self.prefs.get("last_target"), str) else ""
+        initial_target = saved_target or default_target_dir()
+        saved_chain = str(self.prefs.get("chain_by", core.CHAIN_BY))
+        if saved_chain not in ("device", "all"):
+            saved_chain = core.CHAIN_BY
         self.folder_var = tk.StringVar(value=initial_target)
         self.max_gap_var = tk.StringVar(value=str(self.prefs.get("max_gap", core.MAX_GAP_SECONDS)))
         self.replacement_gap_var = tk.StringVar(
             value=str(self.prefs.get("replacement_gap", core.REPLACEMENT_GAP_SECONDS))
         )
-        self.chain_by_var = tk.StringVar(value=str(self.prefs.get("chain_by", core.CHAIN_BY)))
+        self.chain_by_var = tk.StringVar(value=saved_chain)
         self.ignore_long_gaps_var = tk.BooleanVar(value=bool(self.prefs.get("ignore_long_gaps", False)))
         self.time_only_var = tk.BooleanVar(value=bool(self.prefs.get("time_only", False)))
         self.exact_var = tk.BooleanVar(value=bool(self.prefs.get("exact", core.EXACT_EQUATION)))
@@ -286,6 +291,7 @@ class TimeRepairApp:
         ttk.Label(path_row, text="报告目录：").pack(side=tk.LEFT)
         self.folder_combo = ttk.Combobox(path_row, textvariable=self.folder_var, values=self.recent_folders)
         self.folder_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 6))
+        self.folder_combo.bind("<Return>", lambda _e: self.on_check())
         self.browse_dir_btn = ttk.Button(path_row, text="文件夹...", width=9, command=self.on_browse_dir)
         self.browse_dir_btn.pack(side=tk.LEFT, padx=(0, 4))
         self.browse_file_btn = ttk.Button(path_row, text="单文件...", width=9, command=self.on_browse_file)
@@ -303,9 +309,13 @@ class TimeRepairApp:
         opt_row = ttk.Frame(top_bar)
         opt_row.pack(fill=tk.X)
         ttk.Label(opt_row, text="最大间隔(秒)：").pack(side=tk.LEFT)
-        ttk.Entry(opt_row, textvariable=self.max_gap_var, width=6).pack(side=tk.LEFT, padx=(2, 10))
+        max_gap_entry = ttk.Entry(opt_row, textvariable=self.max_gap_var, width=6)
+        max_gap_entry.pack(side=tk.LEFT, padx=(2, 10))
+        max_gap_entry.bind("<Return>", lambda _e: self.on_check())
         ttk.Label(opt_row, text="替换间隔(秒)：").pack(side=tk.LEFT)
-        ttk.Entry(opt_row, textvariable=self.replacement_gap_var, width=6).pack(side=tk.LEFT, padx=(2, 12))
+        rep_gap_entry = ttk.Entry(opt_row, textvariable=self.replacement_gap_var, width=6)
+        rep_gap_entry.pack(side=tk.LEFT, padx=(2, 12))
+        rep_gap_entry.bind("<Return>", lambda _e: self.on_check())
         ttk.Checkbutton(
             opt_row, text="仅修倒序/错位（保留长等待）", variable=self.ignore_long_gaps_var
         ).pack(side=tk.LEFT, padx=(0, 10))
@@ -653,6 +663,12 @@ class TimeRepairApp:
             self.footer_var.set(footer_text)
         self._update_buttons()
 
+    def _target_path(self):
+        raw = self.folder_var.get().strip()
+        if len(raw) >= 2 and ((raw[0] == '"' and raw[-1] == '"') or (raw[0] == "'" and raw[-1] == "'")):
+            raw = raw[1:-1].strip()
+        return raw
+
     def _update_buttons(self):
         if self.busy:
             for btn in (
@@ -680,7 +696,7 @@ class TimeRepairApp:
         )
         self.repair_btn.configure(state=tk.NORMAL if can_repair else tk.DISABLED)
         self.export_btn.configure(state=tk.NORMAL if self.last_report is not None else tk.DISABLED)
-        has_target = _safe_exists(self.folder_var.get().strip())
+        has_target = _safe_exists(self._target_path())
         self.backup_mgr_btn.configure(state=tk.NORMAL if has_target else tk.DISABLED)
         self._update_inspector_buttons(self._selected_issue())
         self._update_suite_buttons()
@@ -701,7 +717,7 @@ class TimeRepairApp:
     def on_browse_dir(self):
         if self.busy:
             return
-        initial = self.folder_var.get().strip() or str(app_base_dir())
+        initial = self._target_path() or str(app_base_dir())
         if _safe_is_file(initial):
             initial = str(Path(initial).parent)
         if not _safe_is_dir(initial):
@@ -713,7 +729,7 @@ class TimeRepairApp:
     def on_browse_file(self):
         if self.busy:
             return
-        initial = self.folder_var.get().strip() or str(app_base_dir())
+        initial = self._target_path() or str(app_base_dir())
         if _safe_is_file(initial):
             initial = str(Path(initial).parent)
         if not _safe_is_dir(initial):
@@ -749,13 +765,17 @@ class TimeRepairApp:
     def on_check(self, reset_ignored=True):
         if self.busy:
             return
-        target = self.folder_var.get().strip()
+        target = self._target_path()
         if not target:
             messagebox.showwarning(APP_TITLE, "请先选择需要检查的文件夹或文件。")
             return
         if not _safe_exists(target):
             messagebox.showerror(APP_TITLE, "所选路径不存在或格式无效：\n{0}".format(target))
             return
+        if target != self.folder_var.get():
+            self._suspend_invalidation = True
+            self.folder_var.set(target)
+            self._suspend_invalidation = False
         if reset_ignored:
             self.ignored_breaks.clear()
             self.filter_group_var.set("all")
@@ -892,7 +912,7 @@ class TimeRepairApp:
             first_msg = report["errors"][0]["message"] if report["errors"] else "未找到可检查的 CSV 或文本表格。"
             messagebox.showwarning(
                 APP_TITLE,
-                "未发现可检查的时间表格：\n\n{0}\n\n目录：{1}".format(first_msg, target),
+                "未发现可检查的时间表格：\n\n{0}\n\n目标：{1}".format(first_msg, target),
             )
 
     def _update_banner(self, plan, report, items, summary):
@@ -945,7 +965,7 @@ class TimeRepairApp:
         self._suspend_invalidation = True
         self.ignore_long_gaps_var.set(True)
         self._suspend_invalidation = False
-        target = self.folder_var.get().strip()
+        target = self._target_path()
         if not _safe_exists(target):
             messagebox.showerror(APP_TITLE, "所选路径不存在或格式无效：\n{0}".format(target))
             return
@@ -1040,14 +1060,23 @@ class TimeRepairApp:
             return self.filtered_items[idx]
         return None
 
+    def _can_toggle_item(self, item):
+        return (
+            item is not None
+            and item["repairable"]
+            and item["break_key"] is not None
+            and not self.busy
+            and self.plan is not None
+            and self.plan.status == "preview"
+        )
+
     def _update_inspector_buttons(self, item):
         has_file = item is not None and _safe_is_file(item["file"])
         self.preview_row_btn.configure(state=tk.NORMAL if has_file else tk.DISABLED)
         self.locate_dir_btn.configure(state=tk.NORMAL if item is not None else tk.DISABLED)
         self.open_file_btn.configure(state=tk.NORMAL if has_file else tk.DISABLED)
         self.copy_detail_btn.configure(state=tk.NORMAL if item is not None else tk.DISABLED)
-        can_toggle = item is not None and item["repairable"] and not self.busy
-        self.toggle_item_btn.configure(state=tk.NORMAL if can_toggle else tk.DISABLED)
+        self.toggle_item_btn.configure(state=tk.NORMAL if self._can_toggle_item(item) else tk.DISABLED)
 
     def _show_inspector(self, item):
         self.inspector_text.configure(state=tk.NORMAL)
@@ -1078,12 +1107,15 @@ class TimeRepairApp:
         iid = self.issues_tree.identify_row(event.y)
         if region == "cell" and col == "#1" and iid:
             item = self.filtered_items[int(iid)]
-            if item["repairable"]:
+            if self._can_toggle_item(item):
                 self.issues_tree.selection_set(iid)
                 self.on_toggle_selected_item()
                 return "break"
 
-    def on_issue_double_click(self, _event=None):
+    def on_issue_double_click(self, event=None):
+        if event is not None:
+            if self.issues_tree.identify_region(event.x, event.y) != "cell" or not self.issues_tree.identify_row(event.y):
+                return
         self.on_preview_selected_row()
 
     def on_issue_right_click(self, event):
@@ -1091,13 +1123,18 @@ class TimeRepairApp:
         if iid:
             self.issues_tree.selection_set(iid)
             self.on_issue_selected()
+            item = self._selected_issue()
+            has_file = item is not None and _safe_is_file(item["file"])
+            self.issue_menu.entryconfigure(0, state=tk.NORMAL if has_file else tk.DISABLED)
+            self.issue_menu.entryconfigure(2, state=tk.NORMAL if has_file else tk.DISABLED)
+            self.issue_menu.entryconfigure(4, state=tk.NORMAL if self._can_toggle_item(item) else tk.DISABLED)
             self.issue_menu.tk_popup(event.x_root, event.y_root)
 
     def on_toggle_selected_item(self):
         item = self._selected_issue()
-        if item is None or not item["repairable"] or item["break_key"] is None or self.busy:
+        if not self._can_toggle_item(item):
             return
-        target = self.folder_var.get().strip()
+        target = self._target_path()
         if not _safe_exists(target):
             messagebox.showerror(APP_TITLE, "所选路径不存在或格式无效：\n{0}".format(target))
             return
@@ -1398,8 +1435,7 @@ class TimeRepairApp:
             return
         mode = "update_summary" if answer else "rename_csv"
         try:
-            for nm in all_mm:
-                suite_sync.resolve_name_mismatch(self.plan, nm, mode=mode)
+            suite_sync.resolve_name_mismatches(self.plan, all_mm, mode=mode)
             self._log("已修正 {0} 处名称不一致（模式：{1}）".format(len(all_mm), mode))
             messagebox.showinfo(APP_TITLE, "已修正 {0} 处名称不一致，即将重新检查验证。".format(len(all_mm)))
             self.on_check(reset_ignored=False)
@@ -1482,7 +1518,10 @@ class TimeRepairApp:
         if 0 <= idx < len(self.grouped_changes):
             self._show_file_changes(self.grouped_changes[idx])
 
-    def on_change_file_double_click(self, _event=None):
+    def on_change_file_double_click(self, event=None):
+        if event is not None:
+            if self.change_files_tree.identify_region(event.x, event.y) != "cell" or not self.change_files_tree.identify_row(event.y):
+                return
         sel = self.change_files_tree.selection()
         if not sel:
             return
@@ -1570,7 +1609,7 @@ class TimeRepairApp:
     def on_backup_manager(self):
         if self.busy:
             return
-        target = self.folder_var.get().strip()
+        target = self._target_path()
         if not _safe_exists(target):
             messagebox.showwarning(APP_TITLE, "请先选择有效的报告目录或文件。")
             return
@@ -1584,7 +1623,7 @@ class TimeRepairApp:
     def on_export_report(self):
         if self.busy or self.last_report is None or self.last_summary is None:
             return
-        initial_dir = self.folder_var.get().strip() or str(app_base_dir())
+        initial_dir = self._target_path() or str(app_base_dir())
         if _safe_is_file(initial_dir):
             initial_dir = str(Path(initial_dir).parent)
         if not _safe_is_dir(initial_dir):

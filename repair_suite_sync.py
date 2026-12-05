@@ -745,57 +745,93 @@ def insert_summary_rows_from_orphans(plan, orphan_items):
     return inserted_total, backups
 
 
-def resolve_name_mismatch(plan, mismatch, mode="update_summary"):
-    """Resolve a same-sequence filename mismatch by updating Summary or renaming the CSV."""
-    sum_path = mismatch["summary_path"]
-    disk_path = Path(mismatch["disk_path"])
+def resolve_name_mismatches(plan, mismatches, mode="update_summary"):
+    """Resolve one or more same-sequence filename mismatches atomically per file."""
+    if not mismatches:
+        return [], []
     if mode == "rename_csv":
-        _ensure_writable(disk_path)
-        backup_dir = _backup_single_file(plan, disk_path)
-        target_name = mismatch["summary_story"]
-        if "." not in target_name:
-            target_name += disk_path.suffix
-        new_path = disk_path.parent / target_name
-        if new_path.exists():
-            raise core.RepairError("目标文件名已存在：{0}".format(new_path))
-        os.replace(str(disk_path), str(new_path))
-        return new_path, backup_dir
+        planned = []
+        target_set = set()
+        for mismatch in mismatches:
+            disk_path = Path(mismatch["disk_path"])
+            _ensure_writable(disk_path)
+            target_name = mismatch["summary_story"]
+            if "." not in target_name:
+                target_name += disk_path.suffix
+            new_path = disk_path.parent / target_name
+            norm_key = str(new_path.resolve()).casefold()
+            if new_path.exists() or norm_key in target_set:
+                raise core.RepairError("目标文件名已存在或发生重名冲突：{0}".format(new_path))
+            target_set.add(norm_key)
+            planned.append((disk_path, new_path))
+        results, backups = [], []
+        for disk_path, new_path in planned:
+            backup_dir = _backup_single_file(plan, disk_path)
+            os.replace(str(disk_path), str(new_path))
+            results.append(new_path)
+            backups.append(backup_dir)
+        return results, backups
 
-    # Default: update Summary row's Story and Report filename to match disk_path
-    _ensure_writable(sum_path)
-    doc = plan.documents[sum_path]
-    backup_dir = _backup_single_file(plan, sum_path)
-    rows = [list(r) for r in doc.rows]
-    r_idx = mismatch["summary_row"] - 1
-    cols = doc.columns
-    if "story" in cols:
-        rows[r_idx][cols["story"]] = disk_path.stem
-    if "report" in cols:
-        rows[r_idx][cols["report"]] = _replace_report_filename(rows[r_idx][cols["report"]], disk_path.name)
+    # Default: batch all updates per Summary.csv so multiple mismatches never overwrite each other.
+    by_summary = {}
+    for mismatch in mismatches:
+        by_summary.setdefault(mismatch["summary_path"], []).append(mismatch)
+    for sum_path in by_summary:
+        _ensure_writable(sum_path)
 
-    newline = "\r\n" if "\r\n" in doc.text else "\n"
-    buf = io.StringIO(newline="")
-    csv.writer(buf, delimiter=doc.delimiter, lineterminator=newline).writerows(rows)
-    data = doc.bom + buf.getvalue().encode(doc.encoding)
-    staged = core.stage_bytes(sum_path, data)
-    try:
-        os.replace(str(staged), str(sum_path))
-    finally:
-        if staged.exists():
-            staged.unlink()
-    return sum_path, backup_dir
+    updated, backups = [], []
+    for sum_path, items in by_summary.items():
+        doc = plan.documents[sum_path]
+        backup_dir = _backup_single_file(plan, sum_path)
+        rows = [list(r) for r in doc.rows]
+        cols = doc.columns
+        for mismatch in items:
+            disk_path = Path(mismatch["disk_path"])
+            r_idx = mismatch["summary_row"] - 1
+            if "story" in cols and cols["story"] < len(rows[r_idx]):
+                rows[r_idx][cols["story"]] = disk_path.stem
+            if "report" in cols and cols["report"] < len(rows[r_idx]):
+                rows[r_idx][cols["report"]] = _replace_report_filename(rows[r_idx][cols["report"]], disk_path.name)
+
+        newline = "\r\n" if "\r\n" in doc.text else "\n"
+        buf = io.StringIO(newline="")
+        csv.writer(buf, delimiter=doc.delimiter, lineterminator=newline).writerows(rows)
+        data = doc.bom + buf.getvalue().encode(doc.encoding)
+        staged = core.stage_bytes(sum_path, data)
+        try:
+            os.replace(str(staged), str(sum_path))
+        finally:
+            if staged.exists():
+                staged.unlink()
+        doc.rows = rows
+        updated.append(sum_path)
+        backups.append(backup_dir)
+    return updated, backups
+
+
+def resolve_name_mismatch(plan, mismatch, mode="update_summary"):
+    """Resolve a single same-sequence filename mismatch by updating Summary or renaming the CSV."""
+    results, backups = resolve_name_mismatches(plan, [mismatch], mode=mode)
+    return results[0], backups[0]
 
 
 def quarantine_orphan_files(plan, orphan_paths):
     """Safely move unreferenced CSVs into .time_repair_backups/quarantine_* instead of deleting."""
-    quarantine_dir = plan.data_root / core.BACKUP_DIR / (
-        "quarantine_" + datetime.now().strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
-    )
-    moved = []
+    valid_sources = []
     for src in orphan_paths:
         src_path = Path(src)
         if not src_path.is_file():
             continue
+        if not core.within_root(src_path, plan.root):
+            raise core.RepairError("文件路径超出了报告根目录，无法隔离：{0}".format(src_path))
+        _ensure_writable(src_path)
+        valid_sources.append(src_path)
+
+    quarantine_dir = plan.data_root / core.BACKUP_DIR / (
+        "quarantine_" + datetime.now().strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
+    )
+    moved = []
+    for src_path in valid_sources:
         rel = src_path.resolve().relative_to(plan.root.resolve())
         dst = quarantine_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)

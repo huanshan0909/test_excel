@@ -1065,7 +1065,10 @@ class RepairPlan:
                     pass
             try:
                 record["start"] = parse_timestamp(record["start_text"], hint)
-                hint = add_us(record["start"], record["duration"] or 0)
+                try:
+                    hint = add_us(record["start"], record["duration"] or 0)
+                except RepairError:
+                    hint = record["start"]
             except RepairError:
                 pass
             if "end" in document.columns:
@@ -1300,26 +1303,30 @@ class RepairPlan:
                 story_end, story_step_times = self.write_story(detail, steps, gaps, base)
 
             shifted = add_us(old_end, delta_us(new_start - old_start)) if consistent else None
-            if self.options.exact:
-                new_end = add_us(new_start, duration)
-            elif story_end is not None:
-                truncated = floor_time(story_end, unit)
-                # The summary end is the detail end cut (or rounded) to the summary precision.
-                if (shifted is not None and -(unit + story_unit)
-                        < delta_us(shifted - story_end) <= unit // 2 + story_unit):
-                    new_end = shifted
-                elif 0 <= delta_us(truncated - new_start) - duration <= row_tolerance:
-                    new_end = truncated
-                    if consistent:
-                        self.event("summary_end_realigned", document.path, row,
-                                   "汇总结束时间与明细最后一步的结束时间不一致，按明细对齐")
+            try:
+                if self.options.exact:
+                    new_end = add_us(new_start, duration)
+                elif story_end is not None:
+                    truncated = floor_time(story_end, unit)
+                    # The summary end is the detail end cut (or rounded) to the summary precision.
+                    if (shifted is not None and -(unit + story_unit)
+                            < delta_us(shifted - story_end) <= unit // 2 + story_unit):
+                        new_end = shifted
+                    elif 0 <= delta_us(truncated - new_start) - duration <= row_tolerance:
+                        new_end = truncated
+                        if consistent:
+                            self.event("summary_end_realigned", document.path, row,
+                                       "汇总结束时间与明细最后一步的结束时间不一致，按明细对齐")
+                    else:
+                        new_end = shifted if shifted is not None else add_us(new_start, duration)
+                        if fitted:
+                            self.warn("story_span_conflict", story[0].path, None,
+                                      "明细结束时间与汇总结束时间无法在耗时不变的前提下对齐")
                 else:
                     new_end = shifted if shifted is not None else add_us(new_start, duration)
-                    if fitted:
-                        self.warn("story_span_conflict", story[0].path, None,
-                                  "明细结束时间与汇总结束时间无法在耗时不变的前提下对齐")
-            else:
-                new_end = shifted if shifted is not None else add_us(new_start, duration)
+            except RepairError as exc:
+                self.warn("row_skipped", document.path, row, "{0}，本行保持原样".format(exc))
+                continue
             if has_end and not consistent and old_end is not None and start_known:
                 self.event("summary_duration_mismatch", document.path, row,
                            "结束时间减开始时间不等于执行耗时，按开始时间和执行耗时重算结束时间")
@@ -1509,7 +1516,7 @@ class RepairPlan:
             return
         locked = self.check_file_locks()
         if locked:
-            raise RepairError("以下文件正被其他程序（如 Excel）占用，请关闭后再试：\n" + "\n".join(str(p) for p in locked[:10]))
+            raise RepairError("以下文件正被其他程序（如 Excel）占用或设置了只读属性，请关闭或取消只读后再试：\n" + "\n".join(str(p) for p in locked[:10]))
         self.verify_sources()
         backup = self.data_root / BACKUP_DIR / (
             datetime.now().strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:8]

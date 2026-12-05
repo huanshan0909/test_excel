@@ -308,10 +308,11 @@ class WorkbenchGuiTests(unittest.TestCase):
             self.assertEqual(len(app.issues_tree.get_children()), 0)
             self.assertEqual(len(app.change_files_tree.get_children()), 0)
 
-            # Switch back, async check, async repair, and re-check clean
-            app.folder_var.set(str(run_dir))
+            # Switch back using Windows "Copy as path" quoted string, async check, async repair, and re-check clean
+            app.folder_var.set('"{0}"'.format(run_dir))
             app.on_check()
             self.assertTrue(self._wait_async_done(tk_root, app))
+            self.assertEqual(app.folder_var.get(), str(run_dir))
             with mock.patch.object(repair_gui.messagebox, "askyesno", return_value=True), \
                  mock.patch.object(repair_gui.messagebox, "showinfo") as info:
                 app.on_repair()
@@ -319,6 +320,7 @@ class WorkbenchGuiTests(unittest.TestCase):
             info.assert_called_once()
             self.assertFalse(app.busy)
             self.assertEqual(str(app.check_btn.cget("state")), "normal")
+            self.assertEqual(str(app.toggle_item_btn.cget("state")), "disabled")
 
             app.on_check()
             self.assertTrue(self._wait_async_done(tk_root, app))
