@@ -151,8 +151,18 @@ class TimeRepairApp:
     def __init__(self, root):
         self.root = root
         self.root.title(APP_TITLE)
-        self.root.geometry("1280x820")
-        self.root.minsize(1060, 680)
+        try:
+            dpi_scale = max(1.0, float(self.root.winfo_fpixels("1i")) / 96.0)
+        except Exception:
+            dpi_scale = 1.0
+        screen_w = max(800, self.root.winfo_screenwidth())
+        screen_h = max(600, self.root.winfo_screenheight())
+        win_w = min(int(1280 * dpi_scale), screen_w - 60)
+        win_h = min(int(820 * dpi_scale), screen_h - 80)
+        min_w = min(int(1040 * dpi_scale), screen_w - 80)
+        min_h = min(int(660 * dpi_scale), screen_h - 100)
+        self.root.geometry("{0}x{1}".format(win_w, win_h))
+        self.root.minsize(min_w, min_h)
 
         self.prefs = load_preferences()
         raw_recent = self.prefs.get("recent_folders")
@@ -365,10 +375,10 @@ class TimeRepairApp:
             self.filter_buttons[key] = btn
 
         ttk.Checkbutton(filter_row, text="仅可修复", variable=self.only_repairable_var).pack(
-            side=tk.RIGHT, padx=(8, 0)
+            side=tk.RIGHT, padx=(4, 0)
         )
-        ttk.Button(filter_row, text="清空", width=5, command=lambda: self.search_var.set("")).pack(side=tk.RIGHT)
-        ttk.Entry(filter_row, textvariable=self.search_var, width=20).pack(side=tk.RIGHT, padx=(4, 4))
+        ttk.Button(filter_row, text="清空", width=4, command=lambda: self.search_var.set("")).pack(side=tk.RIGHT)
+        ttk.Entry(filter_row, textvariable=self.search_var, width=16).pack(side=tk.RIGHT, padx=(2, 3))
         ttk.Label(filter_row, text="搜索：").pack(side=tk.RIGHT)
 
         # 3. Main Split Workbench (Left: Issues list, Right: Clean Time & Context Inspector)
@@ -409,14 +419,14 @@ class TimeRepairApp:
         loc_bar = ttk.Frame(right_frame)
         loc_bar.pack(fill=tk.X, pady=(0, 6))
         self.preview_row_btn = ttk.Button(loc_bar, text="定位预览", command=self.on_preview_selected_row)
-        self.preview_row_btn.pack(side=tk.LEFT, padx=(0, 4))
+        self.preview_row_btn.pack(side=tk.LEFT, padx=(0, 3))
         self.locate_dir_btn = ttk.Button(loc_bar, text="打开目录", command=self.on_locate_selected_file)
-        self.locate_dir_btn.pack(side=tk.LEFT, padx=(0, 4))
+        self.locate_dir_btn.pack(side=tk.LEFT, padx=(0, 3))
         self.open_file_btn = ttk.Button(loc_bar, text="打开文件", command=self.on_open_selected_file)
-        self.open_file_btn.pack(side=tk.LEFT, padx=(0, 4))
+        self.open_file_btn.pack(side=tk.LEFT, padx=(0, 3))
         self.toggle_item_btn = ttk.Button(loc_bar, text="修复/保留", command=self.on_toggle_selected_item)
-        self.toggle_item_btn.pack(side=tk.LEFT, padx=(0, 4))
-        self.copy_detail_btn = ttk.Button(loc_bar, text="复制", width=6, command=self.on_copy_selected_detail)
+        self.toggle_item_btn.pack(side=tk.LEFT, padx=(0, 3))
+        self.copy_detail_btn = ttk.Button(loc_bar, text="复制", width=5, command=self.on_copy_selected_detail)
         self.copy_detail_btn.pack(side=tk.RIGHT)
 
         self.inspector_text = ScrolledText(
@@ -566,11 +576,13 @@ class TimeRepairApp:
         items = [(tree.set(iid, col), iid) for iid in tree.get_children("")]
 
         def sort_key(pair):
-            val = pair[0]
-            try:
-                return (0, float(val.rstrip("s").split()[0]))
-            except Exception:
-                return (1, val.casefold())
+            val = pair[0].strip()
+            if val:
+                try:
+                    return (0, float(val.split()[0].rstrip("s")))
+                except Exception:
+                    pass
+            return (1, val.casefold())
 
         items.sort(key=sort_key, reverse=reverse)
         for index, (_, iid) in enumerate(items):
@@ -762,7 +774,7 @@ class TimeRepairApp:
             )
         return False
 
-    def on_check(self, reset_ignored=True):
+    def on_check(self, reset_ignored=True, reuse_parent_choice=False):
         if self.busy:
             return
         target = self._target_path()
@@ -787,11 +799,14 @@ class TimeRepairApp:
             messagebox.showerror(APP_TITLE, "参数设置无效：{0}".format(exc))
             return
 
-        allow_parent = self._resolve_parent_summary_choice(target, options)
-        if allow_parent is None:
-            self._log("用户取消了检查。")
-            return
-        self.last_allow_parent = allow_parent
+        if reuse_parent_choice:
+            allow_parent = self.last_allow_parent
+        else:
+            allow_parent = self._resolve_parent_summary_choice(target, options)
+            if allow_parent is None:
+                self._log("用户取消了检查。")
+                return
+            self.last_allow_parent = allow_parent
         self._persist_prefs(target)
         self._run_plan_async(target, options, allow_parent, "正在扫描检查...")
 
@@ -1367,7 +1382,7 @@ class TimeRepairApp:
             created = suite_sync.generate_missing_story_csvs(self.plan, targets)
             self._log("已按 Summary 生成 {0} 个明细 CSV 文件".format(len(created)))
             messagebox.showinfo(APP_TITLE, "已成功生成 {0} 个明细 CSV 文件，即将重新检查验证。".format(len(created)))
-            self.on_check(reset_ignored=False)
+            self.on_check(reset_ignored=False, reuse_parent_choice=True)
         except Exception as exc:
             messagebox.showerror(APP_TITLE, "生成失败：\n{0}".format(exc))
 
@@ -1404,7 +1419,7 @@ class TimeRepairApp:
             inserted, _ = suite_sync.insert_summary_rows_from_orphans(self.plan, candidates)
             self._log("已从磁盘明细回填 {0} 条记录到 Summary".format(inserted))
             messagebox.showinfo(APP_TITLE, "已成功回填 {0} 条记录到 Summary，即将重新检查验证。".format(inserted))
-            self.on_check(reset_ignored=False)
+            self.on_check(reset_ignored=False, reuse_parent_choice=True)
         except Exception as exc:
             messagebox.showerror(APP_TITLE, "回填失败：\n{0}".format(exc))
 
@@ -1438,7 +1453,7 @@ class TimeRepairApp:
             suite_sync.resolve_name_mismatches(self.plan, all_mm, mode=mode)
             self._log("已修正 {0} 处名称不一致（模式：{1}）".format(len(all_mm), mode))
             messagebox.showinfo(APP_TITLE, "已修正 {0} 处名称不一致，即将重新检查验证。".format(len(all_mm)))
-            self.on_check(reset_ignored=False)
+            self.on_check(reset_ignored=False, reuse_parent_choice=True)
         except Exception as exc:
             messagebox.showerror(APP_TITLE, "修正失败：\n{0}".format(exc))
 
@@ -1470,7 +1485,7 @@ class TimeRepairApp:
             quarantine_dir, moved = suite_sync.quarantine_orphan_files(self.plan, all_orphans)
             self._log("已隔离 {0} 个孤立 CSV 到 {1}".format(len(moved), quarantine_dir))
             messagebox.showinfo(APP_TITLE, "已隔离 {0} 个文件到备份隔离区，即将重新检查验证。".format(len(moved)))
-            self.on_check(reset_ignored=False)
+            self.on_check(reset_ignored=False, reuse_parent_choice=True)
         except Exception as exc:
             messagebox.showerror(APP_TITLE, "隔离失败：\n{0}".format(exc))
 
@@ -1580,6 +1595,12 @@ class TimeRepairApp:
             try:
                 plan.apply()
                 applied_report = plan.report()
+            except Exception as exc:
+                self._ui_queue.put(("repair_failed", exc))
+                return
+            recheck_bundle = None
+            recheck_error = None
+            try:
                 recheck_plan = core.build_plan(target, recheck_options, allow_parent_summary=allow_parent)
                 missing_notice = (
                     recheck_plan.single_file is None
@@ -1590,41 +1611,41 @@ class TimeRepairApp:
                 recheck_report, recheck_items, recheck_grouped, recheck_summary = diag.build_diagnostics(
                     recheck_plan, missing_summary_notice=missing_notice
                 )
-                self._ui_queue.put((
-                    "repair_done",
-                    (
-                        plan,
-                        applied_report,
-                        recheck_plan,
-                        recheck_report,
-                        recheck_items,
-                        recheck_grouped,
-                        recheck_summary,
-                        target,
-                    ),
-                ))
+                recheck_bundle = (recheck_plan, recheck_report, recheck_items, recheck_grouped, recheck_summary)
             except Exception as exc:
-                self._ui_queue.put(("repair_failed", exc))
+                recheck_error = exc
+            self._ui_queue.put(("repair_done", (plan, applied_report, recheck_bundle, recheck_error, target)))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_repair_done(
-        self,
-        applied_plan,
-        applied_report,
-        recheck_plan,
-        recheck_report,
-        recheck_items,
-        recheck_grouped,
-        recheck_summary,
-        target,
-    ):
+    def _on_repair_done(self, applied_plan, applied_report, recheck_bundle, recheck_error, target):
         self.last_backup_dir = str(applied_plan.backup_path) if applied_plan.backup_path else None
         backup_text = str(applied_plan.backup_path) if applied_plan.backup_path else "-"
         changed_files = len(applied_report["changed_files"])
         changed_cells = len(applied_report["changes"])
         self._log("修复完成：已更新 {0} 个文件 / {1} 个单元格，备份目录：{2}".format(changed_files, changed_cells, backup_text))
 
+        if recheck_bundle is None:
+            self._clear_results_view()
+            self.plan = applied_plan
+            self.last_report = applied_report
+            self._set_busy(False, "修复已完成（自动复检异常，请点击“开始检查”手动复核）")
+            self.status_banner_var.set(
+                "修复完成（已更新 {0} 文件 / {1} 格，已备份），但自动复检异常：{2}".format(
+                    changed_files, changed_cells, recheck_error
+                )
+            )
+            self.banner_label.configure(foreground="#B25E09")
+            messagebox.showinfo(
+                APP_TITLE,
+                "修复已完成！\n\n已修改 {0} 个文件（{1} 个时间单元格）。\n备份位置：\n{2}\n\n"
+                "提示：自动复检时出现异常（{3}），请手动点击“开始检查”确认。".format(
+                    changed_files, changed_cells, backup_text, recheck_error
+                ),
+            )
+            return
+
+        recheck_plan, recheck_report, recheck_items, recheck_grouped, recheck_summary = recheck_bundle
         # Immediately refresh the workbench with post-repair verification results so fixed issues disappear.
         self._on_check_done(
             recheck_plan,
@@ -1681,7 +1702,7 @@ class TimeRepairApp:
 
         def on_restored(backup_path, restored):
             self._log("已从备份还原 {0} 个文件：{1}".format(len(restored), backup_path))
-            self.on_check(reset_ignored=False)
+            self.on_check(reset_ignored=False, reuse_parent_choice=True)
 
         dialogs.BackupRestoreDialog(self.root, target, on_restored=on_restored)
 

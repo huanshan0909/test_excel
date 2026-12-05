@@ -211,6 +211,28 @@ class EngineAndSuiteSyncBugfixTests(unittest.TestCase):
             self.assertNotIn("01_OldA", text)
             self.assertNotIn("02_OldB", text)
 
+            # External edit after scan must be rejected instead of silently overwritten
+            summary_path.write_text(text + "\n", encoding="utf-8")
+            with self.assertRaises(core.RepairError):
+                suite_sync.resolve_name_mismatches(plan, mms, mode="update_summary")
+
+    def test_restore_backup_recreates_missing_parent_dir(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sub = root / "StartList" / "01_Suite"
+            sub.mkdir(parents=True)
+            story = sub / "01_A.csv"
+            story.write_bytes(b"Step,Result,StartTime,ExecutionTime\r\n1,OK,10:00.0,00:05.0\r\n")
+            plan = core.build_plan(str(root), core.Options(time_only=True))
+            qdir, moved = suite_sync.quarantine_orphan_files(plan, [story])
+            self.assertEqual(len(moved), 1)
+            # Remove the now-empty parent directory to simulate deleted subfolder
+            shutil.rmtree(str(root / "StartList"))
+            restored = core.restore_backup(qdir, target_root=root)
+            self.assertEqual(len(restored), 1)
+            self.assertTrue(story.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

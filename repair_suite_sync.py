@@ -485,6 +485,13 @@ def _sample_row_templates(doc):
     return start_tpl, end_tpl, dur_tpl, sample_row
 
 
+def _ensure_unchanged(path, doc):
+    """Refuse to overwrite a CSV if it was externally modified after the last scan."""
+    p = Path(path)
+    if p.exists() and p.read_bytes() != doc.original_bytes:
+        raise core.RepairError("检查后文件被其他程序修改，请重新点击「开始检查」后再试：{0}".format(p))
+
+
 def _ensure_writable(path):
     """Fail cleanly with a clear error if an existing CSV is locked (e.g. by Excel)."""
     p = Path(path)
@@ -637,6 +644,7 @@ def insert_summary_rows_from_orphans(plan, orphan_items):
 
     for sum_path in by_summary:
         _ensure_writable(sum_path)
+        _ensure_unchanged(sum_path, plan.documents[sum_path])
 
     inserted_total = 0
     backups = []
@@ -741,6 +749,8 @@ def insert_summary_rows_from_orphans(plan, orphan_items):
         finally:
             if staged.exists():
                 staged.unlink()
+        doc.rows = rows
+        doc.original_bytes = data
 
     return inserted_total, backups
 
@@ -778,6 +788,7 @@ def resolve_name_mismatches(plan, mismatches, mode="update_summary"):
         by_summary.setdefault(mismatch["summary_path"], []).append(mismatch)
     for sum_path in by_summary:
         _ensure_writable(sum_path)
+        _ensure_unchanged(sum_path, plan.documents[sum_path])
 
     updated, backups = [], []
     for sum_path, items in by_summary.items():
@@ -804,6 +815,9 @@ def resolve_name_mismatches(plan, mismatches, mode="update_summary"):
             if staged.exists():
                 staged.unlink()
         doc.rows = rows
+        doc.original_bytes = data
+        doc.rows = rows
+        doc.original_bytes = data
         updated.append(sum_path)
         backups.append(backup_dir)
     return updated, backups

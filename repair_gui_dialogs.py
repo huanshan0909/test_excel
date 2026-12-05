@@ -128,6 +128,13 @@ class CsvRowPreviewDialog(tk.Toplevel):
             self.destroy()
             return
 
+        if not rows:
+            self.tree.configure(columns=["_empty"])
+            self.tree.heading("_empty", text="提示")
+            self.tree.column("_empty", width=400, anchor=tk.W)
+            self.tree.insert("", tk.END, values=("（该文件为空，暂无数据行）",))
+            return
+
         max_cols = max((len(r) for r in rows), default=1)
         columns = ["_line"] + ["c{0}".format(i) for i in range(max_cols)]
         self.tree.configure(columns=columns)
@@ -219,7 +226,14 @@ class BackupRestoreDialog(tk.Toplevel):
             rep = item.get("report") or {}
             changes = len(rep.get("changes", []))
             status = rep.get("status", "-")
-            summary_txt = "{0} / 改 {1} 格".format(status, changes) if rep else "-"
+            if rep:
+                summary_txt = "{0} / 改 {1} 格".format(status, changes)
+            elif item["name"].startswith("suite_sync_"):
+                summary_txt = "Suite 同步备份"
+            elif item["name"].startswith("quarantine_"):
+                summary_txt = "孤立文件隔离区"
+            else:
+                summary_txt = "历史备份"
             self.tree.insert(
                 "",
                 tk.END,

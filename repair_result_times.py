@@ -1708,12 +1708,30 @@ def restore_backup(backup_dir, target_root=None):
     if not files:
         raise RepairError("备份目录中没有可恢复的文件：{0}".format(backup_path))
 
-    restored = []
+    # Pre-validate paths and locks so restore never fails halfway through.
+    plan_pairs = []
+    locked = []
     for src in files:
         rel = src.relative_to(backup_path)
         dst = restore_root / rel
         if not within_root(dst, restore_root):
             raise RepairError("备份恢复路径异常：{0}".format(dst))
+        if dst.exists():
+            try:
+                with dst.open("r+b"):
+                    pass
+            except OSError:
+                locked.append(dst)
+        plan_pairs.append((src, dst))
+    if locked:
+        raise RepairError(
+            "以下目标文件正被其他程序（如 Excel）占用或为只读属性，无法还原：\n"
+            + "\n".join(str(p) for p in locked[:10])
+        )
+
+    restored = []
+    for src, dst in plan_pairs:
+        dst.parent.mkdir(parents=True, exist_ok=True)
         data = src.read_bytes()
         staged = stage_bytes(dst, data)
         try:
